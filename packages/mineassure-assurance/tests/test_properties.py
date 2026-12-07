@@ -12,11 +12,11 @@ import random
 from datetime import date, timedelta
 from decimal import Decimal
 
+from test_ontology import baseline
+
 from mineassure_assurance import AssuranceGraph, DateInterval, Money, verify
 from mineassure_assurance.graph import DuplicateNodeError
 from mineassure_assurance.snapshot import decode_graph, encode_graph
-
-from test_ontology import baseline
 
 BASE = date(2026, 1, 1)
 
@@ -35,7 +35,7 @@ def test_interval_overlap_matches_brute_force() -> None:
         brute = any(
             left.contains(BASE + timedelta(days=offset))
             and right.contains(BASE + timedelta(days=offset))
-            for offset in range(0, 70)
+            for offset in range(70)
         )
         assert left.overlaps(right) == brute
 
@@ -47,7 +47,7 @@ def test_interval_covers_matches_brute_force() -> None:
         inner = _interval(rng, 0, 50)
         brute = all(
             outer.contains(BASE + timedelta(days=offset))
-            for offset in range(0, 80)
+            for offset in range(80)
             if inner.contains(BASE + timedelta(days=offset))
         ) and (inner.end is not None or outer.end is None)
         assert outer.covers(inner) == brute
