@@ -94,3 +94,12 @@ The previous delivery lacked record edit/delete controls, staged file ingestion 
 | `ruff check app tests`, `ruff format --check app tests` | Passed. |
 | `alembic check` against migrated `mineassure_test` | **No new upgrade operations detected.** |
 | `mypy app/engine.py` | Success: no issues found in 1 source file. |
+
+## Fresh verification (7 December 2026)
+
+| Check | Result |
+| --- | --- |
+| `pytest -q` against the project-local PostgreSQL 16 instance, `mineassure_test` | **146 passed**, one upstream Starlette/httpx deprecation warning, 107.40 s. |
+| Assurance conformance suite | **28 passed**, Ruff clean. |
+
+The API suite was rerun after the row-level security commit, so the 146-test claim is reproduced on the current tree and not only recorded from 13 November. The assurance suite is separate and needs no database.
