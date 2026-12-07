@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, money } from '../api'
+import { api, download, money } from '../api'
 import type { Row } from '../api'
 import { useData } from '../hooks'
 import type { Props } from '../hooks'
@@ -72,6 +72,21 @@ export function Disputes(p: Props) {
                       </td>
                       <td>
                         <DisputeAction p={p} dispute={r} />
+                        <button
+                          onClick={() =>
+                            p.act(
+                              () =>
+                                download(
+                                  `/disputes/${r.id}/bundle`,
+                                  p.token,
+                                  `dispute-${r.id}.json`
+                                ),
+                              'Dispute evidence bundle downloaded.'
+                            )
+                          }
+                        >
+                          Evidence bundle
+                        </button>
                       </td>
                     </tr>
                   ))}

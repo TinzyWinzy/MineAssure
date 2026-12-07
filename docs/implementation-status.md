@@ -126,5 +126,13 @@ The API suite was rerun after the row-level security commit, so the 146-test cla
 - Web screen for recording a dispute against an invoice line and transitioning its state. `tsc`, Vite build and oxlint pass.
 - The contractor facing portal and the dispute evidence bundle remain outstanding.
 
+## Dispute evidence bundle (8 December 2026)
+
+- Added `GET /disputes/{id}/bundle`, a deterministic JSON pack with a SHA-256 content hash in the body and the `X-Bundle-SHA256` header. It carries the dispute, invoice line, evidence allocations, attested work records, runs, line results, findings, approvals, reversals and audit events.
+- Full API suite **170 passed**, 37.79 s. Web build, lint and format pass.
+- The Disputes screen offers the bundle as a download.
+- The contractor facing portal remains outstanding.
+
+
 
 

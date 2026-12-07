@@ -5,17 +5,31 @@ It never changes an approved amount by itself. Resolving it is a documented
 human act, not an automatic adjustment.
 """
 
+import hashlib
+import json
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
-from app.models import Dispute, Invoice, InvoiceLine
+from app.models import (
+    Approval,
+    AuditEvent,
+    Dispute,
+    EvidenceAllocation,
+    Finding,
+    Invoice,
+    InvoiceLine,
+    ReconciliationLineResult,
+    ReconciliationRun,
+    Reversal,
+    WorkRecord,
+)
 from app.routers.domain import Scoped, StrictModel, Text
 from app.services.access import audit, fields, scope
 
@@ -224,3 +238,125 @@ def transition_dispute(
     db.commit()
     line, invoice = _context(db, dispute_row)
     return _out(dispute_row, line, invoice)
+
+
+def _record(row) -> dict:
+    return fields(row, *[column.name for column in row.__table__.columns])
+
+
+def _ids(rows) -> list[str]:
+    return [row.id for row in rows]
+
+
+@router.get("/disputes/{dispute_id}/bundle")
+def dispute_bundle(
+    dispute_id: str,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """A deterministic, hashed evidence pack for one dispute.
+
+    It carries the dispute, the invoice line, the contract pricing used, the
+    attested evidence, the assessment, approvals, reversals and the audit
+    trail. The hash covers the bundle before the hash field is added.
+    """
+    dispute_row = db.get(Dispute, dispute_id)
+    if dispute_row is None:
+        raise HTTPException(404, "Dispute not found")
+    scope(db, user, dispute_row.org_id, dispute_row.site_id)
+    line, invoice = _context(db, dispute_row)
+    allocations = (
+        db.query(EvidenceAllocation).filter_by(invoice_line_id=line.id).all()
+        if line
+        else []
+    )
+    work_records = [
+        record
+        for record in (
+            db.get(WorkRecord, allocation.work_record_id) for allocation in allocations
+        )
+        if record is not None
+    ]
+    runs = (
+        db.query(ReconciliationRun)
+        .filter_by(invoice_id=invoice.id)
+        .order_by(ReconciliationRun.started_at, ReconciliationRun.id)
+        .all()
+        if invoice
+        else []
+    )
+    run_ids = _ids(runs)
+    results = (
+        db.query(ReconciliationLineResult)
+        .filter(
+            ReconciliationLineResult.run_id.in_(run_ids),
+            ReconciliationLineResult.invoice_line_id == line.id,
+        )
+        .order_by(ReconciliationLineResult.id)
+        .all()
+        if line and run_ids
+        else []
+    )
+    findings = (
+        db.query(Finding)
+        .filter(Finding.run_id.in_(run_ids), Finding.invoice_line_id == line.id)
+        .order_by(Finding.id)
+        .all()
+        if line and run_ids
+        else []
+    )
+    approvals = (
+        db.query(Approval)
+        .filter_by(invoice_line_id=line.id)
+        .order_by(Approval.id)
+        .all()
+        if line
+        else []
+    )
+    approval_ids = _ids(approvals)
+    reversals = (
+        db.query(Reversal)
+        .filter(Reversal.approval_id.in_(approval_ids))
+        .order_by(Reversal.id)
+        .all()
+        if approval_ids
+        else []
+    )
+    subjects = [dispute_row.id, *approval_ids, *[row.id for row in reversals]]
+    if line:
+        subjects.append(line.id)
+    if invoice:
+        subjects.append(invoice.id)
+    events = (
+        db.query(AuditEvent)
+        .filter(AuditEvent.entity_id.in_(subjects))
+        .order_by(AuditEvent.created_at, AuditEvent.id)
+        .all()
+    )
+    payload = {
+        "bundle_version": "1.0",
+        "dispute": _out(dispute_row, line, invoice),
+        "invoice": _record(invoice) if invoice else None,
+        "invoice_line": _record(line) if line else None,
+        "evidence_allocations": [_record(row) for row in allocations],
+        "work_records": [_record(row) for row in work_records],
+        "reconciliation_runs": [_record(row) for row in runs],
+        "line_results": [_record(row) for row in results],
+        "findings": [_record(row) for row in findings],
+        "approvals": [_record(row) for row in approvals],
+        "reversals": [_record(row) for row in reversals],
+        "audit_events": [_record(row) for row in events],
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    digest = hashlib.sha256(canonical.encode()).hexdigest()
+    payload["content_hash"] = digest
+    return Response(
+        json.dumps(payload, indent=2, sort_keys=True, default=str),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="mineassure-dispute-{dispute_row.id}.json"'
+            ),
+            "X-Bundle-SHA256": digest,
+        },
+    )
