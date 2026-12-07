@@ -8,6 +8,7 @@ import { Administration } from './Administration'
 import { FileCenter } from './FileCenter'
 import { Empty } from './views'
 import { InvoiceDetail } from './screens/InvoiceDetail'
+import { Disputes } from './screens/Disputes'
 import { Login } from './screens/Login'
 import { Overview } from './screens/Overview'
 import { Resource } from './screens/Resource'
@@ -226,6 +227,8 @@ export default function App() {
             </>
           ) : page === 'Reversals' ? (
             <Reversals {...props} />
+          ) : page === 'Disputes' ? (
+            <Disputes {...props} />
           ) : sections.includes(page) ? (
             <Resource key={page + scope.site_id} {...props} page={page} open={setSelected} />
           ) : (

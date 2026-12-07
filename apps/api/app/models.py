@@ -432,6 +432,33 @@ class Reversal(Base):
     signer_key_id = Column(String, ForeignKey("user_signing_keys.id"), nullable=True)
 
 
+class Dispute(Base):
+    """A contractor dispute recorded against an invoice line.
+
+    It records a disagreement and its resolution. It never changes an approved
+    amount by itself.
+    """
+
+    __tablename__ = "disputes"
+    id = Column(String, primary_key=True, default=_uuid)
+    org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
+    site_id = Column(String, ForeignKey("sites.id"), nullable=False, index=True)
+    invoice_line_id = Column(
+        String, ForeignKey("invoice_lines.id"), nullable=False, index=True
+    )
+    counterparty = Column(String, nullable=False)
+    grounds = Column(Text, nullable=False)
+    amount = Column(Numeric(18, 6), nullable=False)
+    currency = Column(String, nullable=False, default="USD")
+    status = Column(String, nullable=False, default="open")
+    resolution = Column(Text, nullable=True)
+    opened_by = Column(String, nullable=False)
+    opened_at = Column(DateTime(timezone=True), server_default=func.now())
+    due_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    revision = Column(Integer, nullable=False, default=1, server_default="1")
+
+
 # ---------------- Audit / Export ----------------
 
 

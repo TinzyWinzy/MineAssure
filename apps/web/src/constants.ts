@@ -6,6 +6,7 @@ export const sections = [
   'Files',
   'Invoices',
   'Exceptions',
+  'Disputes',
   'Approvals',
   'Reversals',
   'Exports',
@@ -13,7 +14,7 @@ export const sections = [
   'Settings',
 ]
 
-export const glyphs = ['O', 'S', 'C', 'E', 'F', 'I', 'X', 'A', 'R', 'X', 'A', 'S']
+export const glyphs = ['O', 'S', 'C', 'E', 'F', 'I', 'X', 'D', 'A', 'R', 'X', 'A', 'S']
 
 export const personas = [
   'ap',
@@ -35,6 +36,7 @@ export const descriptions: Record<string, string> = {
   Files: 'Process input files, validate associations, and download ingestion outputs.',
   Invoices: 'From submitted costs to explainable, reviewed actuals.',
   Exceptions: 'A focused queue for findings that need human judgment.',
+  Disputes: 'Contractor disagreements with a recorded state and resolution.',
   Approvals: 'Authorize eligible amounts with a distinct finance reviewer.',
   Reversals: 'Append-only corrections. The original decision is never edited.',
   Exports: 'Immutable approved-cost snapshots for your finance workflow.',

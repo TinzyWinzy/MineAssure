@@ -19,6 +19,7 @@ from app.config import settings
 from app.db import engine
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
+from app.routers.disputes import router as disputes_router
 from app.routers.domain import router as domain_router
 from app.routers.imports import router as imports_router
 from app.routers.ingestion import router as ingestion_router
@@ -127,6 +128,7 @@ app.include_router(auth_router, prefix=PREFIX)
 app.include_router(reconcile_router, prefix=PREFIX)
 app.include_router(persistence_router, prefix=PREFIX)
 app.include_router(domain_router, prefix=PREFIX)
+app.include_router(disputes_router, prefix=PREFIX)
 app.include_router(imports_router, prefix=PREFIX)
 app.include_router(admin_router, prefix=PREFIX)
 app.include_router(jobs_router, prefix=PREFIX)

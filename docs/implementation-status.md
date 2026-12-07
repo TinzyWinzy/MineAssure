@@ -117,6 +117,14 @@ The API suite was rerun after the row-level security commit, so the 146-test cla
 - Supported units are hour, tonne and metre across contract rate lines, evidence, invoice lines and staged ingestion. Contract creation persists the requested rate unit. Unsupported units are rejected with 422.
 - The engine prices any unit at a matching unit rate and treats a contract and invoice unit mismatch as unverified.
 - `pytest -q` **159 passed**, 31.84 s. Web `tsc`, Vite build, oxlint and Prettier passed.
-- Weighbridge and tonne evidence policy, drilled-metre policy, and unit selectors in the record editor remain outstanding.
+- Weighbridge and tonne evidence policy and drilled-metre policy remain outstanding. The record editor now exposes and preserves units.
+
+## Contractor disputes (8 December 2026)
+
+- Added the disputes register with tenant RLS (migration `0013`), a create endpoint, scoped list and detail, and a guarded state machine. AP can move a dispute to review, finance alone can resolve, escalate or withdraw. Resolution requires a reason and never changes an approved amount by itself.
+- 9 dispute tests. Full API suite **168 passed**, 34.33 s. `alembic check` reports no drift. Ruff check and format clean.
+- Web screen for recording a dispute against an invoice line and transitioning its state. `tsc`, Vite build and oxlint pass.
+- The contractor facing portal and the dispute evidence bundle remain outstanding.
+
 
 
