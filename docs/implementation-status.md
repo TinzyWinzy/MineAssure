@@ -103,3 +103,12 @@ The previous delivery lacked record edit/delete controls, staged file ingestion 
 | Assurance conformance suite | **28 passed**, Ruff clean. |
 
 The API suite was rerun after the row-level security commit, so the 146-test claim is reproduced on the current tree and not only recorded from 13 November. The assurance suite is separate and needs no database.
+
+## Reversal workflow (8 December 2026)
+
+- Added the append only `reversals` table with tenant RLS (migration `0012`), request and decision endpoints, independence checks against the original approver, the preparer and the attester, dual control between requester and decider, and a compensating export that leaves the original batch untouched.
+- `pytest -q` **153 passed**, one upstream warning, 120.85 s. Seven reversal workflow tests were added.
+- `alembic check` **No new upgrade operations detected.**
+- Ruff check and format passed.
+- The reversal UI panel and contractor facing dispute view remain outstanding. See `docs/ADRs/002-reversal-and-dispute.md`.
+

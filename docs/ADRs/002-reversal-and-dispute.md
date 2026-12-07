@@ -1,6 +1,6 @@
 # ADR-002 Reversal, dispute and override semantics
 
-Date 2026-12-07. Status proposed. Owner Nexus Agronomics. Scope MineAssure API and assurance core.
+Date 2026-12-07. Status accepted for the backend slice, UI pending. Owner Nexus Agronomics. Scope MineAssure API and assurance core.
 
 ## Context
 

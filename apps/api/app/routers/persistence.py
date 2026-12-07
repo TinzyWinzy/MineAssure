@@ -37,6 +37,7 @@ from app.models import (
     RateLine,
     ReconciliationLineResult,
     ReconciliationRun,
+    Reversal,
     WorkRecord,
 )
 from app.routers.domain import Scoped, StrictModel, Text, invoice_row, utc
@@ -72,6 +73,23 @@ class ApprovalIn(StrictModel):
 class ExportIn(Scoped):
     run_id: Text
     idempotency_key: Text | None = None
+
+
+class ReversalIn(StrictModel):
+    approval_id: Text
+    amount: Decimal = Field(
+        gt=0,
+        le=Decimal(100000000),
+        max_digits=18,
+        decimal_places=2,
+        allow_inf_nan=False,
+    )
+    reason: str = Field(min_length=3, max_length=2000)
+
+
+class ReversalDecisionIn(StrictModel):
+    decision: Literal["approved", "rejected"]
+    reason: str = Field(min_length=3, max_length=2000)
 
 
 def _hash(payload):
@@ -604,6 +622,308 @@ def approvals(
         )
         for a in rows
     ]
+
+
+def _reversal_out(reversal):
+    return fields(
+        reversal,
+        "id",
+        "approval_id",
+        "amount",
+        "currency",
+        "status",
+        "reason",
+        "requested_by",
+        "requested_at",
+        "decided_by",
+        "decided_at",
+        "decision_reason",
+    )
+
+
+def _approval_chain(db, approval):
+    run = db.get(ReconciliationRun, approval.run_id)
+    line = db.get(InvoiceLine, approval.invoice_line_id)
+    invoice = db.get(Invoice, line.invoice_id) if line else None
+    return run, line, invoice
+
+
+def _assert_independent_reversal_actor(db, user, approval, line, invoice):
+    if user.id == approval.approver_id:
+        raise HTTPException(
+            403, "The original approver cannot reverse their own approval"
+        )
+    if invoice is not None and invoice.created_by and user.id == invoice.created_by:
+        raise HTTPException(403, "The invoice preparer cannot reverse an approval")
+    attested = (
+        db.query(WorkRecord)
+        .join(EvidenceAllocation, EvidenceAllocation.work_record_id == WorkRecord.id)
+        .filter(
+            EvidenceAllocation.reconciliation_run_id == approval.run_id,
+            EvidenceAllocation.invoice_line_id == line.id,
+            WorkRecord.attested_by == user.id,
+        )
+        .first()
+    )
+    if attested:
+        raise HTTPException(403, "The evidence attester cannot reverse an approval")
+
+
+def _recompute_invoice_status(db, invoice):
+    if invoice is None:
+        return
+    approvals = (
+        db.query(Approval)
+        .join(ReconciliationRun, Approval.run_id == ReconciliationRun.id)
+        .filter(
+            ReconciliationRun.invoice_id == invoice.id,
+            Approval.decision == "approved",
+        )
+        .all()
+    )
+    net = sum((approval.amount for approval in approvals), Decimal(0))
+    for approval in approvals:
+        for reversal in db.query(Reversal).filter_by(
+            approval_id=approval.id, status="approved"
+        ):
+            net -= reversal.amount
+    invoice.status = "reversed" if net <= 0 else "partially_approved"
+
+
+def _compensating_export(db, user, reversal, approval, run, line, invoice):
+    original = db.query(ExportLine).filter_by(approval_id=approval.id).first()
+    if original is None:
+        return None
+    batch = ExportBatch(
+        org_id=reversal.org_id,
+        site_id=reversal.site_id,
+        status="reversal",
+        run_id=None,
+        created_by=user.id,
+        idempotency_key=f"reversal-{reversal.id}",
+        attestation_hash=attestation_hash(
+            {
+                "reversal_id": reversal.id,
+                "approval_id": approval.id,
+                "amount": str(reversal.amount),
+            }
+        ),
+    )
+    db.add(batch)
+    db.flush()
+    minor = -int(reversal.amount * 100)
+    db.add(
+        ExportLine(
+            export_batch_id=batch.id,
+            invoice_line_id=line.id,
+            approval_id=approval.id,
+            amount_minor=minor,
+            currency=reversal.currency,
+            provenance=f"reversal={reversal.id};approval={approval.id}",
+        )
+    )
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(
+        [
+            "batch_id",
+            "organisation",
+            "site",
+            "contractor",
+            "invoice",
+            "line",
+            "work_code",
+            "service_date",
+            "currency",
+            "amount_minor",
+            "run_id",
+            "approval_id",
+            "input_hash",
+        ]
+    )
+    writer.writerow(
+        [
+            csv_safe(value)
+            for value in [
+                batch.id,
+                run.org_id,
+                run.site_id,
+                invoice.contractor_id,
+                invoice.supplier_invoice_no,
+                line.line_no,
+                line.work_code,
+                line.service_date.date().isoformat() if line.service_date else "",
+                reversal.currency,
+                minor,
+                run.id,
+                approval.id,
+                run.input_hash,
+            ]
+        ]
+    )
+    batch.artifact_text = stream.getvalue()
+    batch.artifact_hash = hashlib.sha256(batch.artifact_text.encode()).hexdigest()
+    return batch
+
+
+@router.post("/reversals")
+def request_reversal(
+    body: ReversalIn,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    approval = (
+        db.query(Approval).filter_by(id=body.approval_id).with_for_update().first()
+    )
+    if approval is None:
+        raise HTTPException(404, "Approval not found")
+    run, line, invoice = _approval_chain(db, approval)
+    if run is None or line is None or invoice is None:
+        raise HTTPException(409, "Approval is not linked to a complete run and invoice")
+    scope(db, user, run.org_id, run.site_id, "finance_approver")
+    if approval.decision != "approved":
+        raise HTTPException(409, "Only an approved decision can be reversed")
+    _assert_independent_reversal_actor(db, user, approval, line, invoice)
+    if body.amount > approval.amount:
+        raise HTTPException(422, "Reversal cannot exceed the approved amount")
+    active = (
+        db.query(Reversal)
+        .filter(
+            Reversal.approval_id == approval.id,
+            Reversal.status.in_(("requested", "approved")),
+        )
+        .first()
+    )
+    if active is not None:
+        raise HTTPException(409, "An active reversal already exists for this approval")
+    payload_hash = attestation_hash(
+        {
+            "approval_id": approval.id,
+            "amount": str(body.amount),
+            "reason": body.reason,
+            "requested_by": user.id,
+        }
+    )
+    signer = get_or_create_user_key(db, user.id)
+    reversal = Reversal(
+        org_id=run.org_id,
+        site_id=run.site_id,
+        approval_id=approval.id,
+        amount=body.amount,
+        currency="USD",
+        reason=body.reason,
+        status="requested",
+        requested_by=user.id,
+        attestation_hash=payload_hash,
+        signature=sign_payload(signer.encrypted_private_key, payload_hash),
+        signer_key_id=signer.id,
+    )
+    db.add(reversal)
+    db.flush()
+    audit(
+        db,
+        user,
+        reversal,
+        "reversal.requested",
+        {
+            "approval_id": approval.id,
+            "amount": str(body.amount),
+            "reason": body.reason,
+            "hash": payload_hash,
+        },
+    )
+    db.commit()
+    return _reversal_out(reversal)
+
+
+@router.get("/reversals")
+def reversals(
+    org_id: str,
+    site_id: str,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    scope(db, user, org_id, site_id, "finance_approver", "auditor", "tenant_admin")
+    rows = (
+        db.query(Reversal)
+        .filter_by(org_id=org_id, site_id=site_id)
+        .order_by(Reversal.requested_at.desc())
+        .limit(200)
+    )
+    return [_reversal_out(row) for row in rows]
+
+
+@router.post("/reversals/{reversal_id}/decide")
+def decide_reversal(
+    reversal_id: str,
+    body: ReversalDecisionIn,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    reversal = db.query(Reversal).filter_by(id=reversal_id).with_for_update().first()
+    if reversal is None:
+        raise HTTPException(404, "Reversal not found")
+    scope(db, user, reversal.org_id, reversal.site_id, "finance_approver")
+    if reversal.status != "requested":
+        raise HTTPException(409, "Reversal has already been decided")
+    if user.id == reversal.requested_by:
+        raise HTTPException(
+            403, "Dual control, the requester cannot decide the reversal"
+        )
+    approval = (
+        db.query(Approval).filter_by(id=reversal.approval_id).with_for_update().first()
+    )
+    if approval is None:
+        raise HTTPException(409, "Original approval is missing")
+    run, line, invoice = _approval_chain(db, approval)
+    if run is None or line is None or invoice is None:
+        raise HTTPException(
+            409, "Original approval is not linked to a complete run and invoice"
+        )
+    _assert_independent_reversal_actor(db, user, approval, line, invoice)
+    if body.decision == "approved" and reversal.amount > approval.amount:
+        raise HTTPException(422, "Reversal cannot exceed the approved amount")
+    reversal.status = body.decision
+    reversal.decided_by = user.id
+    reversal.decided_at = datetime.now(UTC)
+    reversal.decision_reason = body.reason
+    decision_hash = attestation_hash(
+        {
+            "reversal_id": reversal.id,
+            "decision": body.decision,
+            "amount": str(reversal.amount),
+            "reason": body.reason,
+            "decided_by": user.id,
+        }
+    )
+    signer = get_or_create_user_key(db, user.id)
+    reversal.signature = sign_payload(signer.encrypted_private_key, decision_hash)
+    reversal.signer_key_id = signer.id
+    reversal.attestation_hash = attestation_hash(
+        {"request": reversal.attestation_hash, "decision": decision_hash}
+    )
+    batch = None
+    if body.decision == "approved":
+        batch = _compensating_export(db, user, reversal, approval, run, line, invoice)
+        _recompute_invoice_status(db, invoice)
+    audit(
+        db,
+        user,
+        reversal,
+        f"reversal.{body.decision}",
+        {
+            "approval_id": approval.id,
+            "amount": str(reversal.amount),
+            "reason": body.reason,
+            "hash": decision_hash,
+            "compensating_export_id": batch.id if batch else None,
+        },
+    )
+    db.commit()
+    return {
+        **_reversal_out(reversal),
+        "compensating_export_id": batch.id if batch else None,
+    }
 
 
 def _export_out(db, batch):

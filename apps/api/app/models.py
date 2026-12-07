@@ -410,6 +410,31 @@ class Approval(Base):
 # ---------------- Audit / Export ----------------
 
 
+class Reversal(Base):
+    """An append only correction of an approval. The original is never edited."""
+
+    __tablename__ = "reversals"
+    id = Column(String, primary_key=True, default=_uuid)
+    org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
+    site_id = Column(String, ForeignKey("sites.id"), nullable=False, index=True)
+    approval_id = Column(String, ForeignKey("approvals.id"), nullable=False, index=True)
+    amount = Column(Numeric(18, 6), nullable=False)
+    currency = Column(String, nullable=False, default="USD")
+    reason = Column(Text, nullable=False)
+    status = Column(String, nullable=False, default="requested")
+    requested_by = Column(String, nullable=False)
+    requested_at = Column(DateTime(timezone=True), server_default=func.now())
+    decided_by = Column(String, nullable=True)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    decision_reason = Column(Text, nullable=True)
+    attestation_hash = Column(String, nullable=True)
+    signature = Column(Text, nullable=True)
+    signer_key_id = Column(String, ForeignKey("user_signing_keys.id"), nullable=True)
+
+
+# ---------------- Audit / Export ----------------
+
+
 class AuditEvent(Base):
     __tablename__ = "audit_events"
     id = Column(String, primary_key=True, default=_uuid)
