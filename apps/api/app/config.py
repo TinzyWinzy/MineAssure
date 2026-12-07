@@ -14,6 +14,15 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     worker_in_process: bool = False
     worker_poll_seconds: int = 15
+    worker_lazy: bool = False
+    cron_secret: str | None = None
+    storage_backend: str = "local"
+    storage_root: str = "storage"
+    s3_bucket: str | None = None
+    s3_region: str | None = None
+    s3_endpoint_url: str | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: str | None = None
 
     @model_validator(mode="after")
     def _require_secrets_in_production(self):

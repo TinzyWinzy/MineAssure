@@ -35,7 +35,10 @@ Backup identifiers and exact reference environment are in `verification-delivery
 ## PARTIAL — remaining master-build requirements
 
 - Production OIDC/SSO/MFA and customer-specific approval/delegation configuration are not implemented. Development auth is disabled outside development/test.
-- Application tenant/site checks are tested; PostgreSQL RLS and composite database isolation constraints are not implemented.
+- Application tenant/site checks are tested; PostgreSQL RLS is implemented on all
+  org-scoped tables (migration 0011, role ``mineassure_app``, tenant GUCs set per
+  request, production startup guard) and verified by a dedicated security suite.
+  Composite database isolation constraints remain outstanding.
 - The staged file workflow supports CSV/XLSX up to 2 MiB / 500 rows, with column mapping. XLSX uses the first worksheet and reviewed values only. Durable large-file ingestion remains outstanding; the worker handles reconciliation. The older one-step CSV endpoint retains its 256 KiB limit.
 - Binary document quarantine, malware scanning, private storage/signed retrieval and complete review bundles remain outstanding.
 - Cases support findings and comments. Full assignment/dispute/override/appeal/reversal policy, customer fuzzy duplicate detection and partner dataset sharing are not implemented. Decided invoices require a separately implemented reversal workflow before rerun; partners are denied general datasets.
@@ -65,3 +68,29 @@ The previous delivery lacked record edit/delete controls, staged file ingestion 
 | `mypy app/engine.py` | Success: no issues found in 1 source file. |
 | `npm run format`, `npm run lint`, `npm run build` | Passed; TypeScript/Vite build produced 28 modules with no lint findings. |
 | Playwright journeys | **Not rerun** for this change. A development stack was already listening on 5173/8000 running pre-change code; restarting it was left to the operator. |
+
+## Row-level tenant isolation (13 November 2026)
+
+- Migration `0011` creates the ``mineassure_app`` database role (no password;
+  operations sets it before production), enables row-level security without
+  FORCE on every org-scoped table, and installs tenant isolation policies via
+  the ``app_tenant_visible`` helper. The helper fails closed when no tenant
+  context is set, narrows to the request organisation when
+  ``app.current_org_id`` is set (after ``scope()``), and falls back to the
+  caller's memberships otherwise so detail routes that fetch-by-id before
+  scoping remain correct. Child tables without ``org_id`` are protected through
+  their visible parent.
+- ``app/db.py`` sets/clears the tenant GUCs per request; ``get_db`` clears them
+  in finally so a pooled connection never leaks tenant context.
+- ``app/auth.py`` sets ``app.current_user_id`` after authentication.
+- ``app/main.py`` fails startup in production if the connection is a superuser,
+  has BYPASSRLS, owns ``invoices``, or RLS is not enabled.
+- The worker continues on an owner URL because it claims jobs across tenants;
+  this is documented in the runbook as a residual configuration requirement.
+
+| Check (13 November 2026) | Result |
+| --- | --- |
+| `pytest -q` (includes 8 new RLS tests in `tests/test_rls.py`) | **146 passed**, one upstream Starlette/httpx deprecation warning. |
+| `ruff check app tests`, `ruff format --check app tests` | Passed. |
+| `alembic check` against migrated `mineassure_test` | **No new upgrade operations detected.** |
+| `mypy app/engine.py` | Success: no issues found in 1 source file. |

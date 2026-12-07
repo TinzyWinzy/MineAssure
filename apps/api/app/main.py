@@ -11,6 +11,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException
 
@@ -52,8 +53,46 @@ def _worker_loop(stop: threading.Event, interval: float) -> None:
     logger.info("In-process worker stopped")
 
 
+def _assert_rls_subject() -> None:
+    """Fail startup in production if the app connection is not subject to RLS.
+
+    Production must connect as ``mineassure_app`` (non-owner, no bypass). If the
+    connection is a superuser, has BYPASSRLS, owns the ``invoices`` table, or
+    RLS is not enabled on it, row-level security would be silently bypassed and
+    cross-tenant isolation would be lost.
+    """
+    if settings.environment != "production":
+        return
+    with engine.connect() as c:
+        row = c.execute(
+            text(
+                """
+                SELECT r.rolsuper,
+                       r.rolbypassrls,
+                       (SELECT c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+                          FROM pg_class c
+                          JOIN pg_namespace n ON n.oid = c.relnamespace
+                         WHERE c.relname = 'invoices' AND n.nspname = 'public') AS is_invoice_owner,
+                       (SELECT c.relrowsecurity
+                          FROM pg_class c
+                          JOIN pg_namespace n ON n.oid = c.relnamespace
+                         WHERE c.relname = 'invoices' AND n.nspname = 'public') AS rls_enabled
+                FROM pg_roles r
+                WHERE r.rolname = current_user
+                """
+            )
+        ).one()
+    if row.rolsuper or row.rolbypassrls or row.is_invoice_owner or not row.rls_enabled:
+        raise RuntimeError(
+            "Production database connection is not subject to row-level "
+            "security: connect as mineassure_app (non-owner, no BYPASSRLS) and "
+            "run migration 0011 so RLS is enabled on invoices."
+        )
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    _assert_rls_subject()
     stop = threading.Event()
     thread = None
     if settings.worker_in_process:

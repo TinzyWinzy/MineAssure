@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 from datetime import UTC
 from decimal import Decimal
 
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
+from app.config import settings
 from app.db import get_db
 from app.models import Invoice, InvoiceLine, JobRun
 from app.routers.domain import Scoped, Text
@@ -129,4 +131,40 @@ def get_job(job_id: str, user=Depends(get_current_user), db: Session = Depends(g
     job = db.get(JobRun, job_id)
     if job and not job.org_id:
         raise HTTPException(404, "Job not found")
-    return job_out(entity_scope(db, user, job))
+    scoped = entity_scope(db, user, job)
+    # Serverless hosts have no durable worker. Optionally drain one job inline
+    # so the UI's existing polling loop still completes the assessment.
+    if (
+        settings.worker_lazy
+        and scoped is not None
+        and scoped.get("status") in ("queued", "running")
+    ):
+        try:
+            from app.worker import run_once
+
+            run_once(only_job_id=job_id)
+        except Exception:
+            logging.getLogger(__name__).debug(
+                "inline reconciliation drain failed for %s", job_id, exc_info=True
+            )
+        db.expire_all()
+        job = db.get(JobRun, job_id)
+        if job and not job.org_id:
+            raise HTTPException(404, "Job not found")
+        scoped = entity_scope(db, user, job)
+    return job_out(scoped)
+
+
+@router.post("/jobs/process")
+def process_jobs(
+    job_id: str | None = None,
+    x_cron_secret: str | None = None,
+    db: Session = Depends(get_db),
+):
+    """Drain at most one queued job. Intended for Vercel Cron or ops."""
+    if settings.cron_secret and x_cron_secret != settings.cron_secret:
+        raise HTTPException(401, "Invalid cron secret")
+    from app.worker import run_once
+
+    processed = run_once(only_job_id=job_id)
+    return {"processed": processed}

@@ -4,7 +4,7 @@ This matrix links the source PRD IDs to code boundaries and evidence locations. 
 
 | Requirement / golden case | Implementation boundary | Evidence / residual gate |
 | --- | --- | --- |
-| FR-01 / F: tenant/site/RBAC/IDOR | `app/auth.py`, scoped API queries | Backend integration/security suite; database RLS and production identity still required. |
+| FR-01 / F: tenant/site/RBAC/IDOR | `app/auth.py`, scoped API queries, `app/db.py` tenant GUCs, migration `0011` RLS policies | Backend integration/security suite; database RLS implemented and verified (8 tests); production identity still required. |
 | FR-02 / D,E: effective approved versions | Contract API, `app/engine.py` | Contract revision API/history, stale approval target and version/date/draft tests; unsupported pricing exceptions stay outside pilot. |
 | FR-03: ingestion and validation | Staged CSV/XLSX processing, mapping, preview, validation, commit and original/processed/error downloads; audited purge of original bytes | API and browser file-workflow tests plus purge/lineage tests; malware scanning and durable large-file ingestion remain outstanding. |
 | FR-04 / H: invoice/work duplicates | Invoice identity, reconciliation matching | Duplicate/allocation tests; customer fuzzy-match policy and false-positive assessment remain. |

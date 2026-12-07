@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from fastapi import HTTPException
 
 from app.auth import authorize
+from app.db import set_tenant_context
 from app.models import AuditEvent, Site
 
 READ_ROLES = (
@@ -23,6 +24,12 @@ request_id_context: ContextVar[str | None] = ContextVar("request_id", default=No
 
 def scope(db, user, org_id, site_id, *roles):
     authorize(user, org_id, site_id, *(roles or READ_ROLES))
+    # Set tenant context *before* any tenant table is read in this request so
+    # row-level security (when the app connects as mineassure_app) filters to
+    # this organisation. Detail routes that fetch by id before scope() runs
+    # are covered by the membership fallback in the RLS policy, which uses
+    # app.current_user_id (set in app.auth.get_current_user).
+    set_tenant_context(db, user_id=user.id, org_id=org_id)
     site = db.get(Site, site_id) if site_id else None
     if site_id and (not site or site.org_id != org_id):
         raise HTTPException(404, "Site not found")

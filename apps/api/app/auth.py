@@ -12,7 +12,7 @@ from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db import get_db
+from app.db import get_db, set_tenant_context
 from app.models import Membership, User
 
 # bcrypt used directly
@@ -72,6 +72,9 @@ def get_current_user(
         {"org_id": m.org_id, "site_id": m.site_id, "role": m.role}
         for m in db.query(Membership).filter(Membership.user_id == user.id).all()
     ]
+    # Set the user GUC so the RLS membership fallback can validate detail
+    # fetches that happen before scope() narrows the request to one org.
+    set_tenant_context(db, user_id=user.id)
     return user
 
 
