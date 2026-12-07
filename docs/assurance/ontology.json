@@ -45,6 +45,11 @@
       "minimum",
       "fuel_pass_through"
     ],
+    "ReversalStatus": [
+      "requested",
+      "approved",
+      "rejected"
+    ],
     "Role": [
       "admin",
       "contract_preparer",
@@ -148,6 +153,11 @@
       "code": "I13",
       "severity": "blocking",
       "title": "No fact is recorded after the verification instant"
+    },
+    {
+      "code": "I14",
+      "severity": "blocking",
+      "title": "A reversal is bounded by the original approval and independent authority"
     }
   ],
   "nodes": [
@@ -155,39 +165,39 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "line_result_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "run_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "actor_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "delegation_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "amount",
-          "type": "<class 'Money'>"
+          "type": "Money"
         },
         {
           "name": "decided_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         },
         {
           "name": "reason",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "signature",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "superseded_by",
@@ -200,27 +210,27 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "actor_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "action",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "subject_type",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "subject_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         },
         {
           "name": "before_hash",
@@ -228,11 +238,11 @@
         },
         {
           "name": "after_hash",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "reason",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "AuditEvent"
@@ -241,27 +251,27 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "site_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "contractor_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "currency",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "pricing_model",
-          "type": "<enum 'PricingModel'>"
+          "type": "PricingModel"
         },
         {
           "name": "status",
-          "type": "<enum 'ContractStatus'>"
+          "type": "ContractStatus"
         }
       ],
       "name": "Contract"
@@ -270,23 +280,23 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "contract_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "contract_version_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "scope",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "effective",
-          "type": "<class 'DateInterval'>"
+          "type": "DateInterval"
         },
         {
           "name": "approved_by",
@@ -294,7 +304,7 @@
         },
         {
           "name": "recorded_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         }
       ],
       "name": "ContractVariation"
@@ -303,31 +313,31 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "contract_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "version_no",
-          "type": "<class 'int'>"
+          "type": "int"
         },
         {
           "name": "effective",
-          "type": "<class 'DateInterval'>"
+          "type": "DateInterval"
         },
         {
           "name": "status",
-          "type": "<enum 'ContractVersionStatus'>"
+          "type": "ContractVersionStatus"
         },
         {
           "name": "content_hash",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "recorded_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         },
         {
           "name": "approved_by",
@@ -344,15 +354,15 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "legal_name",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "supplier_identity",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "Contractor"
@@ -361,31 +371,31 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "user_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "site_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "role",
-          "type": "<enum 'Role'>"
+          "type": "Role"
         },
         {
           "name": "limit",
-          "type": "<class 'Money'>"
+          "type": "Money"
         },
         {
           "name": "valid",
-          "type": "<class 'DateInterval'>"
+          "type": "DateInterval"
         },
         {
           "name": "granted_by",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "Delegation"
@@ -394,31 +404,31 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "invoice_line_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "raised_by",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "grounds",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "amount",
-          "type": "<class 'Money'>"
+          "type": "Money"
         },
         {
           "name": "state",
-          "type": "<enum 'DisputeState'>"
+          "type": "DisputeState"
         },
         {
           "name": "opened_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         }
       ],
       "name": "Dispute"
@@ -427,23 +437,23 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "work_record_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "invoice_line_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "quantity",
-          "type": "<class 'Quantity'>"
+          "type": "Quantity"
         },
         {
           "name": "recorded_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         }
       ],
       "name": "EvidenceAllocation"
@@ -452,27 +462,27 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "source_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "checksum",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "mime_type",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "uploaded_by",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "recorded_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         }
       ],
       "name": "EvidenceFile"
@@ -481,19 +491,19 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "kind",
-          "type": "<enum 'EvidenceKind'>"
+          "type": "EvidenceKind"
         },
         {
           "name": "trust",
-          "type": "<enum 'TrustLevel'>"
+          "type": "TrustLevel"
         },
         {
           "name": "system",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "EvidenceSource"
@@ -502,27 +512,27 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "created_by",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "created_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         },
         {
           "name": "period",
-          "type": "<class 'DateInterval'>"
+          "type": "DateInterval"
         },
         {
           "name": "content_hash",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "signature",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "ExportBatch"
@@ -531,23 +541,23 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "export_batch_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "invoice_line_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "approval_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "amount",
-          "type": "<class 'Money'>"
+          "type": "Money"
         }
       ],
       "name": "ExportLine"
@@ -556,23 +566,23 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "line_result_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "rule_code",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "severity",
-          "type": "<enum 'Severity'>"
+          "type": "Severity"
         },
         {
           "name": "classification",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "amount",
@@ -585,43 +595,43 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "contractor_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "site_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "supplier_invoice_no",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "period",
-          "type": "<class 'DateInterval'>"
+          "type": "DateInterval"
         },
         {
           "name": "currency",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "total",
-          "type": "<class 'Money'>"
+          "type": "Money"
         },
         {
           "name": "fingerprint",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "prepared_by",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "recorded_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         }
       ],
       "name": "Invoice"
@@ -630,31 +640,31 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "invoice_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "work_code",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "quantity",
-          "type": "<class 'Quantity'>"
+          "type": "Quantity"
         },
         {
           "name": "rate",
-          "type": "<class 'Rate'>"
+          "type": "Rate"
         },
         {
           "name": "amount",
-          "type": "<class 'Money'>"
+          "type": "Money"
         },
         {
           "name": "service_period",
-          "type": "<class 'DateInterval'>"
+          "type": "DateInterval"
         }
       ],
       "name": "InvoiceLine"
@@ -663,27 +673,27 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "run_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "invoice_line_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "invoiced",
-          "type": "<class 'Money'>"
+          "type": "Money"
         },
         {
           "name": "supported",
-          "type": "<class 'Money'>"
+          "type": "Money"
         },
         {
           "name": "unverified",
-          "type": "<class 'Money'>"
+          "type": "Money"
         },
         {
           "name": "variance",
@@ -691,7 +701,7 @@
         },
         {
           "name": "outcome",
-          "type": "<enum 'Outcome'>"
+          "type": "Outcome"
         },
         {
           "name": "contract_version_id",
@@ -712,15 +722,15 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "user_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "organisation_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "site_id",
@@ -728,11 +738,11 @@
         },
         {
           "name": "role",
-          "type": "<enum 'Role'>"
+          "type": "Role"
         },
         {
           "name": "valid",
-          "type": "<class 'DateInterval'>"
+          "type": "DateInterval"
         }
       ],
       "name": "Membership"
@@ -741,11 +751,11 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "name",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "Organisation"
@@ -754,27 +764,27 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "contract_version_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "work_code",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "unit",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "rate",
-          "type": "<class 'Rate'>"
+          "type": "Rate"
         },
         {
           "name": "effective",
-          "type": "<class 'DateInterval'>"
+          "type": "DateInterval"
         },
         {
           "name": "cap_quantity",
@@ -787,23 +797,23 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "input_snapshot_hash",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "rule_set_version",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "created_at",
-          "type": "<class 'datetime.datetime'>"
+          "type": "datetime"
         },
         {
           "name": "status",
-          "type": "<enum 'RunStatus'>"
+          "type": "RunStatus"
         },
         {
           "name": "supersedes_id",
@@ -816,19 +826,64 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
+        },
+        {
+          "name": "approval_id",
+          "type": "str"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "reason",
+          "type": "str"
+        },
+        {
+          "name": "status",
+          "type": "ReversalStatus"
+        },
+        {
+          "name": "requested_by",
+          "type": "str"
+        },
+        {
+          "name": "requested_at",
+          "type": "datetime"
+        },
+        {
+          "name": "decided_by",
+          "type": "str | None"
+        },
+        {
+          "name": "decided_at",
+          "type": "datetime.datetime | None"
+        },
+        {
+          "name": "signature",
+          "type": "str | None"
+        }
+      ],
+      "name": "Reversal"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "str"
         },
         {
           "name": "organisation_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "name",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "timezone",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "Site"
@@ -837,11 +892,11 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "name",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "public_key",
@@ -854,35 +909,35 @@
       "fields": [
         {
           "name": "id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "evidence_file_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "site_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "contractor_id",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "work_code",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "quantity",
-          "type": "<class 'Quantity'>"
+          "type": "Quantity"
         },
         {
           "name": "service_date",
-          "type": "<class 'datetime.date'>"
+          "type": "date"
         },
         {
           "name": "shift",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "attested_by",
@@ -894,7 +949,7 @@
         },
         {
           "name": "status",
-          "type": "<enum 'WorkRecordStatus'>"
+          "type": "WorkRecordStatus"
         }
       ],
       "name": "WorkRecord"
@@ -905,7 +960,7 @@
       "fields": [
         {
           "name": "start",
-          "type": "<class 'datetime.date'>"
+          "type": "date"
         },
         {
           "name": "end",
@@ -918,11 +973,11 @@
       "fields": [
         {
           "name": "amount",
-          "type": "<class 'decimal.Decimal'>"
+          "type": "Decimal"
         },
         {
           "name": "currency",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "Money"
@@ -931,11 +986,11 @@
       "fields": [
         {
           "name": "value",
-          "type": "<class 'decimal.Decimal'>"
+          "type": "Decimal"
         },
         {
           "name": "unit",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "Quantity"
@@ -944,15 +999,15 @@
       "fields": [
         {
           "name": "amount",
-          "type": "<class 'decimal.Decimal'>"
+          "type": "Decimal"
         },
         {
           "name": "currency",
-          "type": "<class 'str'>"
+          "type": "str"
         },
         {
           "name": "unit",
-          "type": "<class 'str'>"
+          "type": "str"
         }
       ],
       "name": "Rate"

@@ -118,6 +118,12 @@ class DisputeState(StrEnum):
     ESCALATED = "escalated"
 
 
+class ReversalStatus(StrEnum):
+    REQUESTED = "requested"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 @dataclass(frozen=True, slots=True)
 class Organisation:
     id: str
@@ -369,3 +375,19 @@ class Dispute:
     amount: Money
     state: DisputeState
     opened_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class Reversal:
+    """An append only correction of an approval, never an edit."""
+
+    id: str
+    approval_id: str
+    amount: Money
+    reason: str
+    status: ReversalStatus
+    requested_by: str
+    requested_at: datetime
+    decided_by: str | None
+    decided_at: datetime | None
+    signature: str | None

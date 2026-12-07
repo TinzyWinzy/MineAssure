@@ -69,7 +69,7 @@ An approval is bound to the run snapshot it references. If a newer completed run
 
 ### 4.9 Executable invariant set
 
-Thirteen invariants are checked over the graph, I1 to I13 as recorded in `packages/mineassure-assurance/src/mineassure_assurance/invariants.py`. They cover rate uniqueness, evidence conservation, duplicate claims, support bounds, approval bounds, separation of duties, staleness, export immutability, audit completeness, non accusatory findings, non negative amounts, currency consistency and future facts. Verification is deterministic and ordered.
+Fourteen invariants are checked over the graph, I1 to I14 as recorded in `packages/mineassure-assurance/src/mineassure_assurance/invariants.py`. They cover rate uniqueness, evidence conservation, duplicate claims, support bounds, approval bounds, separation of duties, staleness, export immutability, audit completeness, non accusatory findings, non negative amounts, currency consistency, future facts and reversal bounds. Verification is deterministic and ordered.
 
 ## 5. The technical contribution of the combination
 
@@ -135,12 +135,12 @@ Trade secret protection requires access control, confidentiality agreements, nee
 | Artifact | Location |
 | --- | --- |
 | Executable core | `packages/mineassure-assurance/src/mineassure_assurance/` |
-| Entity ontology, 25 node classes | `packages/mineassure-assurance/src/mineassure_assurance/entities.py` |
-| Invariant engine, I1 to I13 | `packages/mineassure-assurance/src/mineassure_assurance/invariants.py` |
+| Entity ontology, 26 node classes | `packages/mineassure-assurance/src/mineassure_assurance/entities.py` |
+| Invariant engine, I1 to I14 | `packages/mineassure-assurance/src/mineassure_assurance/invariants.py` |
 | Deterministic verifier | `packages/mineassure-assurance/src/mineassure_assurance/verify.py` |
 | Portable snapshot codec | `packages/mineassure-assurance/src/mineassure_assurance/snapshot.py` |
 | Machine readable ontology | `docs/assurance/ontology.json` |
-| Conformance tests, 21 passing | `packages/mineassure-assurance/tests/test_ontology.py` |
+| Conformance tests, 28 passing | `packages/mineassure-assurance/tests/test_ontology.py` |
 
 The test suite includes one baseline graph that satisfies every invariant, one targeted mutation per invariant, a generated conservation property over 100 cases, a snapshot round trip and a CLI contract test.
 

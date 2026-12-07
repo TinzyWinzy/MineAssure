@@ -1,6 +1,6 @@
 # Assurance conformance specification
 
-Version 0.1.0. Status draft. This document defines what it means for an implementation to conform to the MineAssure assurance method. It is the basis of a certification program, not a legal agreement.
+Version 0.2.0. Status draft. This document defines what it means for an implementation to conform to the MineAssure assurance method. It is the basis of a certification program, not a legal agreement.
 
 ## Principle
 
@@ -12,8 +12,8 @@ Conformance is behavioral, not architectural. An implementation may use any lang
 | --- | --- | --- | --- |
 | 1 | Core assurance | I1, I2, I3, I4, I11, I12 | Entitlement, evidence conservation and support bounds are correct. |
 | 2 | Authority | I5, I6, I9, I10 | Decisions stay inside delegation, independence and audit rules. |
-| 3 | Decision integrity | I7, I8, I13 | Decisions are current, exports are immutable and verification is time bounded. |
-| 4 | Full method | I1 to I13 | All levels together. |
+| 3 | Decision integrity | I7, I8, I13, I14 | Decisions are current, exports are immutable, reversals are bounded and verification is time bounded. |
+| 4 | Full method | I1 to I14 | All levels together. |
 
 An implementation claims a level only when it passes every invariant in that level and all lower levels.
 

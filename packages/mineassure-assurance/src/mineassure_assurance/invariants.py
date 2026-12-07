@@ -30,6 +30,8 @@ from mineassure_assurance.entities import (
     Outcome,
     RateLine,
     ReconciliationRun,
+    Reversal,
+    ReversalStatus,
     Role,
     RunStatus,
     Severity,
@@ -67,6 +69,7 @@ class Index:
     runs_by_id: Mapping[str, ReconciliationRun]
     latest_run_by_line: Mapping[str, ReconciliationRun]
     approvals_by_line_result: Mapping[str, tuple[Approval, ...]]
+    reversals_by_approval: Mapping[str, tuple[Reversal, ...]]
     export_lines_by_approval: Mapping[str, tuple[ExportLine, ...]]
     audit_by_subject: Mapping[tuple[str, str], tuple[AuditEvent, ...]]
     contracts_by_site_contractor: Mapping[tuple[str, str], tuple[Contract, ...]]
@@ -113,6 +116,9 @@ def build_index(graph: AssuranceGraph, as_of: datetime | None = None) -> Index:
         latest_run_by_line=latest,
         approvals_by_line_result=_group(
             graph.all(Approval), lambda approval: approval.line_result_id
+        ),
+        reversals_by_approval=_group(
+            graph.all(Reversal), lambda reversal: reversal.approval_id
         ),
         export_lines_by_approval=_group(
             graph.all(ExportLine), lambda line: line.approval_id
@@ -734,6 +740,87 @@ class FutureFact(BaseInvariant):
                     )
 
 
+class ReversalBound(BaseInvariant):
+    code = "I14"
+    title = "A reversal is bounded by the original approval and independent authority"
+
+    def check(self, graph: AssuranceGraph, index: Index) -> Iterable[Violation]:
+        for reversal in graph.all(Reversal):
+            approval = graph.get(Approval, reversal.approval_id)
+            if approval is None:
+                yield self.violation(
+                    "reversal references a missing approval", reversal.id
+                )
+                continue
+            if reversal.amount.currency != approval.amount.currency:
+                yield self.violation(
+                    "reversal currency differs from the approval",
+                    reversal.id,
+                    approval.id,
+                    amount=reversal.amount,
+                )
+                continue
+            if reversal.amount > approval.amount:
+                yield self.violation(
+                    "reversal exceeds the original approval",
+                    reversal.id,
+                    approval.id,
+                    amount=reversal.amount,
+                )
+            if reversal.status == ReversalStatus.APPROVED:
+                if reversal.decided_by is None:
+                    yield self.violation(
+                        "approved reversal has no deciding actor", reversal.id
+                    )
+                elif reversal.decided_by == approval.actor_id:
+                    yield self.violation(
+                        "the original approver cannot reverse their own approval",
+                        reversal.id,
+                        approval.id,
+                    )
+                if not reversal.signature:
+                    yield self.violation(
+                        "approved reversal has no signature", reversal.id
+                    )
+                result = graph.get(LineResult, approval.line_result_id)
+                line = graph.get(InvoiceLine, result.invoice_line_id) if result else None
+                invoice = graph.get(Invoice, line.invoice_id) if line else None
+                if invoice is not None and reversal.decided_by == invoice.prepared_by:
+                    yield self.violation(
+                        "the invoice preparer cannot decide a reversal",
+                        reversal.id,
+                        invoice.id,
+                    )
+            if (
+                reversal.status == ReversalStatus.REQUESTED
+                and reversal.decided_by is not None
+            ):
+                yield self.violation(
+                    "a requested reversal already has a deciding actor", reversal.id
+                )
+        for approval in graph.all(Approval):
+            reversals = index.reversals_by_approval.get(approval.id, ())
+            approved = tuple(
+                reversal
+                for reversal in reversals
+                if reversal.status == ReversalStatus.APPROVED
+            )
+            if len(approved) > 1:
+                yield self.violation(
+                    "more than one approved reversal exists for an approval",
+                    approval.id,
+                    *[reversal.id for reversal in approved],
+                )
+            total = Money.zero(approval.amount.currency)
+            for reversal in approved:
+                if reversal.amount.currency == approval.amount.currency:
+                    total = total + reversal.amount
+            if total > approval.amount:
+                yield self.violation(
+                    "net approved amount would be negative", approval.id, amount=total
+                )
+
+
 DEFAULT_INVARIANTS: tuple[Invariant, ...] = (
     RateUniqueness(),
     EvidenceConservation(),
@@ -748,4 +835,5 @@ DEFAULT_INVARIANTS: tuple[Invariant, ...] = (
     AmountNonNegative(),
     CurrencyConsistency(),
     FutureFact(),
+    ReversalBound(),
 )

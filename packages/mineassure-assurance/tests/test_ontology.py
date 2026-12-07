@@ -40,6 +40,8 @@ from mineassure_assurance.entities import (
     PricingModel,
     RateLine,
     ReconciliationRun,
+    Reversal,
+    ReversalStatus,
     Role,
     RunStatus,
     Severity,
@@ -485,6 +487,63 @@ def test_i13_future_fact() -> None:
         )
     )
     assert "I13" in codes(graph)
+
+
+def test_i14_reversal_exceeds_approval() -> None:
+    graph = baseline()
+    graph.add(
+        Reversal(
+            "rev-1",
+            "appr-1",
+            _money("40000"),
+            "correction",
+            ReversalStatus.APPROVED,
+            "u-admin",
+            T4,
+            "u-admin",
+            T4,
+            "signature-rev-1",
+        )
+    )
+    assert "I14" in codes(graph)
+
+
+def test_i14_self_reversal_is_denied() -> None:
+    graph = baseline()
+    graph.add(
+        Reversal(
+            "rev-self",
+            "appr-1",
+            _money("100"),
+            "correction",
+            ReversalStatus.APPROVED,
+            "u-finance",
+            T4,
+            "u-finance",
+            T4,
+            "signature-rev-self",
+        )
+    )
+    assert "I14" in codes(graph)
+
+
+def test_valid_reversal_passes() -> None:
+    graph = baseline()
+    graph.add(
+        Reversal(
+            "rev-ok",
+            "appr-1",
+            _money("34800"),
+            "duplicate approval",
+            ReversalStatus.APPROVED,
+            "u-admin",
+            T4,
+            "u-admin",
+            T4,
+            "signature-rev-ok",
+        )
+    )
+    assert verify(graph, as_of=AS_OF).ok()
 
 
 def test_conservation_property_over_generated_allocations() -> None:

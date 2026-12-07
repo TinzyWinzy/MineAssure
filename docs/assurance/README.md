@@ -7,9 +7,9 @@ An executable specification of the MineAssure assurance method. It is a dependen
 | Module | Responsibility |
 | --- | --- |
 | `primitives.py` | Exact `Money`, `Rate`, `Quantity` and half open `DateInterval`. Currency and unit mismatches raise, they never convert silently. |
-| `entities.py` | 25 typed ontology nodes, from contract versions and attested work records to approvals, exports, audit events and disputes. |
+| `entities.py` | 26 typed ontology nodes, from contract versions and attested work records to approvals, reversals, exports, audit events and disputes. |
 | `graph.py` | An append only, typed graph. A fact is never edited in place. |
-| `invariants.py` | Thirteen machine checked invariants, I1 to I13. |
+| `invariants.py` | Fourteen machine checked invariants, I1 to I14. |
 | `verify.py` | Deterministic verification. Violations are ordered by invariant, subject and message. |
 | `snapshot.py` | Type driven JSON snapshots of a graph. |
 | `document.py` | Generates the machine readable ontology from the Python types. |
@@ -45,6 +45,7 @@ The CLI exit codes are part of the contract. 0 means no blocking violation, 1 me
 | I11 | No amount in the graph is negative. | Amount arithmetic has one sign convention. |
 | I12 | One currency flows through a contract, invoice, decision and export. | No mixed currency chain. |
 | I13 | No fact is recorded after the verification instant. | Verification is reproducible as of a point in time. |
+| I14 | A reversal is bounded by the original approval and independent authority. | A correction cannot exceed what it corrects or be decided by the original approver. |
 
 ## Design rules
 

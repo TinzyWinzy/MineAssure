@@ -13,7 +13,7 @@ print(verdict.summary())
 
 ## Conformance
 
-An implementation conforms to the assurance method when it passes the invariant suite in `tests/test_ontology.py`. The suite includes a baseline graph that satisfies all thirteen invariants and one targeted mutation per invariant.
+An implementation conforms to the assurance method when it passes the invariant suite in `tests/test_ontology.py`. The suite includes a baseline graph that satisfies all fourteen invariants and one targeted mutation per invariant.
 
 ## CLI
 

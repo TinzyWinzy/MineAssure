@@ -18,8 +18,13 @@ VERSION = 1
 
 
 def _type_name(hint: object) -> str:
+    if isinstance(hint, type):
+        return hint.__name__
     text = str(hint)
-    for prefix in ("mineassure_assurance.entities.", "mineassure_assurance.primitives."):
+    for prefix in (
+        "mineassure_assurance.entities.",
+        "mineassure_assurance.primitives.",
+    ):
         text = text.replace(prefix, "")
     return text
 
