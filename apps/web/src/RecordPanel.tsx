@@ -5,6 +5,8 @@ import { api, download, money } from './api'
 import type { Row } from './api'
 import { FormField, RecordsTable } from './workflow'
 import type { WorkflowProps } from './workflow'
+import { UnitSelect } from './components/UnitSelect'
+import { unitLabel, units } from './units'
 
 type Props = WorkflowProps & {
   kind: string
@@ -174,7 +176,7 @@ export function RecordPanel(p: Props) {
                         defaultValue={item.effective_to?.slice(0, 10)}
                       />
                     </FormField>
-                    <FormField label="Hourly rate (USD)">
+                    <FormField label={`Rate (USD per ${item.unit || 'unit'})`}>
                       <input
                         type="number"
                         step="0.01"
@@ -187,7 +189,7 @@ export function RecordPanel(p: Props) {
                     <FormField label="Work code">
                       <input name="work_code" defaultValue={item.work_code} required />
                     </FormField>
-                    <FormField label="Cap hours per line">
+                    <FormField label="Cap quantity per line">
                       <input
                         type="number"
                         step="0.01"
@@ -236,7 +238,7 @@ export function RecordPanel(p: Props) {
                             required
                           />
                         </FormField>
-                        <FormField label="Hours">
+                        <FormField label="Quantity">
                           <input
                             type="number"
                             step="0.01"
@@ -245,6 +247,9 @@ export function RecordPanel(p: Props) {
                             defaultValue={item.quantity}
                             required
                           />
+                        </FormField>
+                        <FormField label="Unit of measure">
+                          <UnitSelect defaultValue={item.unit} />
                         </FormField>
                       </>
                     )}
@@ -280,6 +285,18 @@ export function RecordPanel(p: Props) {
                           />
                         </FormField>
                       ))}
+                      <FormField label={`Unit · line ${index + 1}`}>
+                        <select
+                          value={line.unit || 'hour'}
+                          onChange={(e) => changeLine(index, 'unit', e.target.value)}
+                        >
+                          {units.map((unit) => (
+                            <option key={unit} value={unit}>
+                              {unitLabel(unit, 2)}
+                            </option>
+                          ))}
+                        </select>
+                      </FormField>
                       <button
                         type="button"
                         disabled={liveLines.length === 1}
@@ -303,7 +320,7 @@ export function RecordPanel(p: Props) {
                           service_date: '',
                           quantity: '1',
                           unit_price: '240',
-                          unit: 'hour',
+                          unit: liveLines[0]?.unit || 'hour',
                           description: 'Equipment hire',
                         },
                       ])
@@ -371,8 +388,8 @@ export function RecordPanel(p: Props) {
                   <tr>
                     <th>Line reference</th>
                     <th>Contract work code</th>
-                    <th>Hours</th>
-                    <th>Hourly price</th>
+                    <th>Quantity</th>
+                    <th>Unit price</th>
                     <th>Invoiced</th>
                   </tr>
                 </thead>
@@ -381,7 +398,9 @@ export function RecordPanel(p: Props) {
                     <tr key={line.id}>
                       <td>{line.work_reference || 'Unlinked'}</td>
                       <td>{line.work_code}</td>
-                      <td>{line.quantity}</td>
+                      <td>
+                        {line.quantity} {line.unit || ''}
+                      </td>
                       <td>{money(line.unit_price)}</td>
                       <td>{money(line.amount)}</td>
                     </tr>
@@ -415,7 +434,7 @@ export function RecordPanel(p: Props) {
               <h3>Associated evidence</h3>
               {associations.evidence.map((w: Row) => (
                 <button key={w.id} onClick={() => navigate('evidence', w.id)}>
-                  {w.work_reference} · {w.quantity} hours · {w.status} ↗
+                  {w.work_reference} · {w.quantity} {unitLabel(w.unit)} · {w.status} ↗
                 </button>
               ))}
             </div>
@@ -454,7 +473,7 @@ export function RecordPanel(p: Props) {
                 <thead>
                   <tr>
                     <th>Invoice line</th>
-                    <th>Allocated hours</th>
+                    <th>Allocated quantity</th>
                     <th>Ledger state</th>
                     <th>Assessment</th>
                   </tr>
