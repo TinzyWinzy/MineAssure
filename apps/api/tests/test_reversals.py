@@ -104,12 +104,25 @@ def test_reversal_above_approval_is_denied(client, db, pilot):
     assert response.status_code == 422, response.text
 
 
-def test_reversal_requires_dual_control(client, db, pilot):
+def test_single_finance_actor_can_request_and_decide(client, db, pilot):
     _, _, _, approval, _ = approved_run(client, pilot)
-    _, headers = finance_user(db, pilot, "finance-2")
+    actor_id, headers = finance_user(db, pilot, "finance-2")
     request = request_reversal(client, headers, approval["id"])
     assert request.status_code == 200, request.text
     decision = decide_reversal(client, headers, request.json()["id"])
+    assert decision.status_code == 200, decision.text
+    assert decision.json()["status"] == "approved"
+    assert decision.json()["decided_by"] == actor_id
+
+
+def test_original_approver_cannot_decide_a_reversal(client, db, pilot):
+    _, _, _, approval, _ = approved_run(client, pilot)
+    _, requester = finance_user(db, pilot, "finance-2")
+    request = request_reversal(client, requester, approval["id"])
+    assert request.status_code == 200, request.text
+    decision = decide_reversal(
+        client, pilot["headers"]("finance_approver"), request.json()["id"]
+    )
     assert decision.status_code == 403, decision.text
 
 

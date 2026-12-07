@@ -47,6 +47,10 @@ from app.services.signing import get_or_create_user_key
 
 router = APIRouter(tags=["assurance"])
 
+# Pilot policy. One finance actor may request and decide a reversal. Set to
+# True when a customer requires two-person control.
+REVERSAL_REQUIRES_DUAL_CONTROL = False
+
 
 class CreateRunIn(Scoped):
     invoice_id: Text
@@ -866,7 +870,7 @@ def decide_reversal(
     scope(db, user, reversal.org_id, reversal.site_id, "finance_approver")
     if reversal.status != "requested":
         raise HTTPException(409, "Reversal has already been decided")
-    if user.id == reversal.requested_by:
+    if REVERSAL_REQUIRES_DUAL_CONTROL and user.id == reversal.requested_by:
         raise HTTPException(
             403, "Dual control, the requester cannot decide the reversal"
         )

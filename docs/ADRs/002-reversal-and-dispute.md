@@ -61,7 +61,7 @@ A reversal is an append only decision, never an edit.
 
 ## Open questions
 
-- Whether a reversal requires dual control, one requester and one approver, or one finance actor with a reason.
+- Dual control. Resolved for the pilot. One finance actor may request and decide a reversal, guarded by `REVERSAL_REQUIRES_DUAL_CONTROL`. The original approver, the preparer and the attester remain excluded. A customer can require two-person control by enabling the flag.
 - Whether the compensating export line is negative or a positive adjustment in a separate adjustment category.
 - Whether a contractor dispute can freeze an invoice automatically.
 - Which reversal reasons are a closed list and which are free text.
