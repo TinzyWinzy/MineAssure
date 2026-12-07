@@ -43,6 +43,21 @@ jobs:
       - run: ruff check app tests
       - run: ruff format --check app tests
 
+  assurance:
+    name: Assurance core — conformance
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/mineassure-assurance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest ruff
+      - run: ruff check src tests
+      - run: pytest -q
+
   api-tests:
     name: API — pytest (PostgreSQL)
     runs-on: ubuntu-latest

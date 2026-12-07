@@ -1,0 +1,962 @@
+{
+  "enumerations": {
+    "ContractStatus": [
+      "draft",
+      "active",
+      "suspended",
+      "expired"
+    ],
+    "ContractVersionStatus": [
+      "draft",
+      "pending_approval",
+      "approved",
+      "superseded",
+      "expired"
+    ],
+    "DisputeState": [
+      "open",
+      "evidence_requested",
+      "under_review",
+      "resolved",
+      "escalated"
+    ],
+    "EvidenceKind": [
+      "shift_log",
+      "telemetry",
+      "weighbridge",
+      "dispatch",
+      "manual",
+      "erp",
+      "contractor_portal"
+    ],
+    "Outcome": [
+      "supported",
+      "partially_supported",
+      "unverified",
+      "exceeded",
+      "duplicate",
+      "out_of_period"
+    ],
+    "PricingModel": [
+      "hourly",
+      "per_tonne",
+      "per_metre",
+      "standby",
+      "minimum",
+      "fuel_pass_through"
+    ],
+    "Role": [
+      "admin",
+      "contract_preparer",
+      "contract_approver",
+      "operations_verifier",
+      "ap_analyst",
+      "finance_approver",
+      "auditor",
+      "partner"
+    ],
+    "RunStatus": [
+      "queued",
+      "running",
+      "completed",
+      "failed",
+      "superseded"
+    ],
+    "Severity": [
+      "info",
+      "low",
+      "medium",
+      "high",
+      "blocking"
+    ],
+    "TrustLevel": [
+      "primary",
+      "corroborated",
+      "unverified",
+      "conflicting"
+    ],
+    "WorkRecordStatus": [
+      "unattested",
+      "attested",
+      "conflicted",
+      "rejected"
+    ]
+  },
+  "format": "mineassure.assurance.ontology",
+  "invariants": [
+    {
+      "code": "I1",
+      "severity": "blocking",
+      "title": "Exactly one approved rate applies to each invoice line"
+    },
+    {
+      "code": "I2",
+      "severity": "blocking",
+      "title": "Allocated evidence never exceeds attested work"
+    },
+    {
+      "code": "I3",
+      "severity": "blocking",
+      "title": "One work record does not support the same line twice"
+    },
+    {
+      "code": "I4",
+      "severity": "blocking",
+      "title": "Supported amounts stay inside the claim and its evidence"
+    },
+    {
+      "code": "I5",
+      "severity": "blocking",
+      "title": "Approval stays within support, delegation and authority"
+    },
+    {
+      "code": "I6",
+      "severity": "blocking",
+      "title": "The approver is independent of preparation, attestation and contract approval"
+    },
+    {
+      "code": "I7",
+      "severity": "blocking",
+      "title": "A decision references the current run, not a superseded one"
+    },
+    {
+      "code": "I8",
+      "severity": "blocking",
+      "title": "An export reproduces an approved snapshot and nothing else"
+    },
+    {
+      "code": "I9",
+      "severity": "blocking",
+      "title": "Every decision and export has an append only audit record"
+    },
+    {
+      "code": "I10",
+      "severity": "blocking",
+      "title": "Findings classify facts and never accuse a person of fraud"
+    },
+    {
+      "code": "I11",
+      "severity": "blocking",
+      "title": "No amount in the graph is negative"
+    },
+    {
+      "code": "I12",
+      "severity": "blocking",
+      "title": "One currency flows through a contract, invoice, decision and export"
+    },
+    {
+      "code": "I13",
+      "severity": "blocking",
+      "title": "No fact is recorded after the verification instant"
+    }
+  ],
+  "nodes": [
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "line_result_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "run_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "actor_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "delegation_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "amount",
+          "type": "<class 'Money'>"
+        },
+        {
+          "name": "decided_at",
+          "type": "<class 'datetime.datetime'>"
+        },
+        {
+          "name": "reason",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "signature",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "superseded_by",
+          "type": "str | None"
+        }
+      ],
+      "name": "Approval"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "actor_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "action",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "subject_type",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "subject_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "at",
+          "type": "<class 'datetime.datetime'>"
+        },
+        {
+          "name": "before_hash",
+          "type": "str | None"
+        },
+        {
+          "name": "after_hash",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "reason",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "AuditEvent"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "site_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "contractor_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "currency",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "pricing_model",
+          "type": "<enum 'PricingModel'>"
+        },
+        {
+          "name": "status",
+          "type": "<enum 'ContractStatus'>"
+        }
+      ],
+      "name": "Contract"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "contract_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "contract_version_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "scope",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "effective",
+          "type": "<class 'DateInterval'>"
+        },
+        {
+          "name": "approved_by",
+          "type": "str | None"
+        },
+        {
+          "name": "recorded_at",
+          "type": "<class 'datetime.datetime'>"
+        }
+      ],
+      "name": "ContractVariation"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "contract_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "version_no",
+          "type": "<class 'int'>"
+        },
+        {
+          "name": "effective",
+          "type": "<class 'DateInterval'>"
+        },
+        {
+          "name": "status",
+          "type": "<enum 'ContractVersionStatus'>"
+        },
+        {
+          "name": "content_hash",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "recorded_at",
+          "type": "<class 'datetime.datetime'>"
+        },
+        {
+          "name": "approved_by",
+          "type": "str | None"
+        },
+        {
+          "name": "superseded_by",
+          "type": "str | None"
+        }
+      ],
+      "name": "ContractVersion"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "legal_name",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "supplier_identity",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "Contractor"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "user_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "site_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "role",
+          "type": "<enum 'Role'>"
+        },
+        {
+          "name": "limit",
+          "type": "<class 'Money'>"
+        },
+        {
+          "name": "valid",
+          "type": "<class 'DateInterval'>"
+        },
+        {
+          "name": "granted_by",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "Delegation"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "invoice_line_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "raised_by",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "grounds",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "amount",
+          "type": "<class 'Money'>"
+        },
+        {
+          "name": "state",
+          "type": "<enum 'DisputeState'>"
+        },
+        {
+          "name": "opened_at",
+          "type": "<class 'datetime.datetime'>"
+        }
+      ],
+      "name": "Dispute"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "work_record_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "invoice_line_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "quantity",
+          "type": "<class 'Quantity'>"
+        },
+        {
+          "name": "recorded_at",
+          "type": "<class 'datetime.datetime'>"
+        }
+      ],
+      "name": "EvidenceAllocation"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "source_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "checksum",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "mime_type",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "uploaded_by",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "recorded_at",
+          "type": "<class 'datetime.datetime'>"
+        }
+      ],
+      "name": "EvidenceFile"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "kind",
+          "type": "<enum 'EvidenceKind'>"
+        },
+        {
+          "name": "trust",
+          "type": "<enum 'TrustLevel'>"
+        },
+        {
+          "name": "system",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "EvidenceSource"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "created_by",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "created_at",
+          "type": "<class 'datetime.datetime'>"
+        },
+        {
+          "name": "period",
+          "type": "<class 'DateInterval'>"
+        },
+        {
+          "name": "content_hash",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "signature",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "ExportBatch"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "export_batch_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "invoice_line_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "approval_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "amount",
+          "type": "<class 'Money'>"
+        }
+      ],
+      "name": "ExportLine"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "line_result_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "rule_code",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "severity",
+          "type": "<enum 'Severity'>"
+        },
+        {
+          "name": "classification",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "amount",
+          "type": "Money | None"
+        }
+      ],
+      "name": "Finding"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "contractor_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "site_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "supplier_invoice_no",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "period",
+          "type": "<class 'DateInterval'>"
+        },
+        {
+          "name": "currency",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "total",
+          "type": "<class 'Money'>"
+        },
+        {
+          "name": "fingerprint",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "prepared_by",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "recorded_at",
+          "type": "<class 'datetime.datetime'>"
+        }
+      ],
+      "name": "Invoice"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "invoice_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "work_code",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "quantity",
+          "type": "<class 'Quantity'>"
+        },
+        {
+          "name": "rate",
+          "type": "<class 'Rate'>"
+        },
+        {
+          "name": "amount",
+          "type": "<class 'Money'>"
+        },
+        {
+          "name": "service_period",
+          "type": "<class 'DateInterval'>"
+        }
+      ],
+      "name": "InvoiceLine"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "run_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "invoice_line_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "invoiced",
+          "type": "<class 'Money'>"
+        },
+        {
+          "name": "supported",
+          "type": "<class 'Money'>"
+        },
+        {
+          "name": "unverified",
+          "type": "<class 'Money'>"
+        },
+        {
+          "name": "variance",
+          "type": "Money | None"
+        },
+        {
+          "name": "outcome",
+          "type": "<enum 'Outcome'>"
+        },
+        {
+          "name": "contract_version_id",
+          "type": "str | None"
+        },
+        {
+          "name": "rate_line_id",
+          "type": "str | None"
+        },
+        {
+          "name": "eligible_quantity",
+          "type": "Quantity | None"
+        }
+      ],
+      "name": "LineResult"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "user_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "organisation_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "site_id",
+          "type": "str | None"
+        },
+        {
+          "name": "role",
+          "type": "<enum 'Role'>"
+        },
+        {
+          "name": "valid",
+          "type": "<class 'DateInterval'>"
+        }
+      ],
+      "name": "Membership"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "name",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "Organisation"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "contract_version_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "work_code",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "unit",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "rate",
+          "type": "<class 'Rate'>"
+        },
+        {
+          "name": "effective",
+          "type": "<class 'DateInterval'>"
+        },
+        {
+          "name": "cap_quantity",
+          "type": "Quantity | None"
+        }
+      ],
+      "name": "RateLine"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "input_snapshot_hash",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "rule_set_version",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "created_at",
+          "type": "<class 'datetime.datetime'>"
+        },
+        {
+          "name": "status",
+          "type": "<enum 'RunStatus'>"
+        },
+        {
+          "name": "supersedes_id",
+          "type": "str | None"
+        }
+      ],
+      "name": "ReconciliationRun"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "organisation_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "name",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "timezone",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "Site"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "name",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "public_key",
+          "type": "str | None"
+        }
+      ],
+      "name": "User"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "evidence_file_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "site_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "contractor_id",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "work_code",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "quantity",
+          "type": "<class 'Quantity'>"
+        },
+        {
+          "name": "service_date",
+          "type": "<class 'datetime.date'>"
+        },
+        {
+          "name": "shift",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "attested_by",
+          "type": "str | None"
+        },
+        {
+          "name": "attested_at",
+          "type": "datetime.datetime | None"
+        },
+        {
+          "name": "status",
+          "type": "<enum 'WorkRecordStatus'>"
+        }
+      ],
+      "name": "WorkRecord"
+    }
+  ],
+  "value_objects": [
+    {
+      "fields": [
+        {
+          "name": "start",
+          "type": "<class 'datetime.date'>"
+        },
+        {
+          "name": "end",
+          "type": "datetime.date | None"
+        }
+      ],
+      "name": "DateInterval"
+    },
+    {
+      "fields": [
+        {
+          "name": "amount",
+          "type": "<class 'decimal.Decimal'>"
+        },
+        {
+          "name": "currency",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "Money"
+    },
+    {
+      "fields": [
+        {
+          "name": "value",
+          "type": "<class 'decimal.Decimal'>"
+        },
+        {
+          "name": "unit",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "Quantity"
+    },
+    {
+      "fields": [
+        {
+          "name": "amount",
+          "type": "<class 'decimal.Decimal'>"
+        },
+        {
+          "name": "currency",
+          "type": "<class 'str'>"
+        },
+        {
+          "name": "unit",
+          "type": "<class 'str'>"
+        }
+      ],
+      "name": "Rate"
+    }
+  ],
+  "version": 1
+}
