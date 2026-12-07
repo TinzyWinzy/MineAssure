@@ -133,6 +133,13 @@ The API suite was rerun after the row-level security commit, so the 146-test cla
 - The Disputes screen offers the bundle as a download.
 - The contractor facing portal remains outstanding.
 
+## Rust assurance core spike (8 December 2026)
+
+- ADR-003 records the boundary. tRPC is not adopted because the API is Python, and the OpenAPI contract is the source for a typed client instead. Rust is adopted only as a second implementation of the assurance core for SDK distribution, not in the request path.
+- Added `packages/assurance-rs`, a dependency free crate with exact integer money, quantity and rate primitives, half open date intervals and evidence conservation.
+- `cargo test` **9 passed**. A CI job was added, hosted execution has not been observed.
+
+
 
 
 

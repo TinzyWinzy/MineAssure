@@ -1,0 +1,10 @@
+[package]
+name = "mineassure-assurance"
+version = "0.1.0"
+edition = "2021"
+license = "proprietary"
+description = "Assurance core primitives, second reference implementation"
+
+[lib]
+name = "mineassure_assurance"
+path = "src/lib.rs"

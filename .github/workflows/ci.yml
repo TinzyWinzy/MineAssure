@@ -58,6 +58,17 @@ jobs:
       - run: ruff check src tests
       - run: pytest -q
 
+  assurance-rs:
+    name: Assurance Rust core
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/assurance-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+
   api-tests:
     name: API — pytest (PostgreSQL)
     runs-on: ubuntu-latest
