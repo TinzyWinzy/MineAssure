@@ -79,7 +79,7 @@ def test_mixed_valid_invalid_rows_rejected_atomically_with_precise_errors(
 def test_domain_rejection_rolls_back_previously_inserted_valid_row(client, db, pilot):
     raw = (
         EVIDENCE_HEADER
-        + "GOOD,EQ-HIRE,10,2026-10-10T00:00:00Z,hour\nBAD,EQ-HIRE,10,2026-10-10T00:00:00Z,metre\n"
+        + "GOOD,EQ-HIRE,10,2026-10-10T00:00:00Z,hour\nBAD,EQ-HIRE,10,2026-10-10T00:00:00Z,kg\n"
     ).encode()
     response = upload(client, pilot, raw)
     assert response.status_code == 200, response.text

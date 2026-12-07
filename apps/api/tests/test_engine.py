@@ -89,6 +89,52 @@ def test_out_of_contract_is_unverified():
     assert any(f["rule_code"] == "R004" for f in result.findings)
 
 
+@pytest.mark.parametrize(
+    ("unit", "quantity", "verified", "rate", "contract_rate", "supported"),
+    [
+        ("tonne", "100", "90", "13", "12", "1080.00"),
+        ("metre", "250", "240", "45", "40", "9600.00"),
+    ],
+)
+def test_non_hour_units_price_quantity_at_the_unit_rate(
+    unit, quantity, verified, rate, contract_rate, supported
+):
+    inv = InvoiceLineInput(
+        line_id="L1",
+        quantity=Decimal(quantity),
+        unit=unit,
+        unit_price=Decimal(rate),
+        work_code="EQ-HIRE",
+        service_date=datetime(2026, 10, 10, tzinfo=UTC),
+    )
+    cv = ContractVersionInput(
+        id="cv-1",
+        status="approved",
+        effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+        effective_to=None,
+        currency="USD",
+        rate_lines=[{"work_code": "EQ-HIRE", "unit": unit, "rate": contract_rate}],
+    )
+    result = reconcile_line(inv, cv, Decimal(verified), ["wr-1"])
+    assert result.invoiced_amount == Decimal(quantity) * Decimal(rate)
+    assert result.supported_amount == Decimal(supported)
+    assert result.quantified_variance == result.invoiced_amount - Decimal(supported)
+
+
+def test_unit_mismatch_between_contract_and_invoice_is_unverified():
+    cv = ContractVersionInput(
+        id="cv-1",
+        status="approved",
+        effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+        effective_to=None,
+        currency="USD",
+        rate_lines=[{"work_code": "EQ-HIRE", "unit": "tonne", "rate": "12"}],
+    )
+    result = reconcile_line(invoice(), cv, Decimal(145), ["wr-1"])
+    assert result.supported_amount == 0
+    assert result.unverified_amount == result.invoiced_amount
+
+
 @pytest.mark.parametrize("quantity", ["0", "0.01", "1", "145", "160", "200"])
 @pytest.mark.parametrize("rate", ["1", "239.99", "240", "250", "999.99"])
 def test_amount_conservation_and_deterministic_replay(quantity, rate):

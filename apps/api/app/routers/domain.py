@@ -27,6 +27,7 @@ from app.models import (
     WorkRecord,
 )
 from app.services.access import audit, entity_scope, fields, scope
+from app.units import require_supported_unit
 
 router = APIRouter(tags=["inputs"])
 Quantity = Annotated[
@@ -60,6 +61,7 @@ class ContractIn(Scoped):
     effective_to: datetime | None = None
     rate: Money
     work_code: Text = "EQ-HIRE"
+    unit: str = "hour"
     cap_hours: Quantity | None = None
 
 
@@ -72,6 +74,7 @@ class VersionIn(StrictModel):
     effective_to: datetime | None = None
     rate: Money
     work_code: Text = "EQ-HIRE"
+    unit: str = "hour"
     cap_hours: Quantity | None = None
 
 
@@ -231,7 +234,7 @@ def create_contract(
         RateLine(
             contract_version_id=cv.id,
             work_code=body.work_code,
-            unit="hour",
+            unit=body.unit,
             rate=body.rate,
             cap_hours=body.cap_hours,
         )
@@ -364,7 +367,7 @@ def create_contract_version(
         RateLine(
             contract_version_id=cv.id,
             work_code=body.work_code,
-            unit="hour",
+            unit=body.unit,
             rate=body.rate,
             cap_hours=body.cap_hours,
         )
@@ -391,8 +394,7 @@ def add_evidence(db, user, body):
         "operations_verifier",
         "tenant_admin",
     )
-    if body.unit != "hour":
-        raise HTTPException(422, "Pilot supports hour units only")
+    require_supported_unit(body.unit)
     work = WorkRecord(
         org_id=body.org_id,
         site_id=body.site_id,
@@ -523,8 +525,7 @@ def add_invoice(db, user, body):
     db.add(invoice)
     db.flush()
     for n, line in enumerate(body.lines, 1):
-        if line.unit != "hour":
-            raise HTTPException(422, "Pilot supports hour units only")
+        require_supported_unit(line.unit)
         db.add(
             InvoiceLine(
                 invoice_id=invoice.id,

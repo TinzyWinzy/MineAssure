@@ -9,6 +9,8 @@ import { Badge, Empty, Field, Load } from '../views'
 import { ContractVersions } from '../ContractVersions'
 import { FileCenter } from '../FileCenter'
 import { RecordPanel } from '../RecordPanel'
+import { UnitSelect } from '../components/UnitSelect'
+import { unitLabel } from '../units'
 
 export function Resource(p: Props & { page: string; open: (id: string) => void }) {
   const paths: Record<string, string> = {
@@ -40,9 +42,9 @@ export function Resource(p: Props & { page: string; open: (id: string) => void }
     p.page === 'Contractors'
       ? ['Contractor', 'Reference']
       : p.page === 'Contracts'
-        ? ['Contract / Version', 'Effective from', 'Hourly rate', 'Status', 'Action']
+        ? ['Contract / Version', 'Effective from', 'Rate', 'Status', 'Action']
         : p.page === 'Evidence'
-          ? ['Work reference', 'Service date', 'Hours', 'Status', 'Action']
+          ? ['Work reference', 'Service date', 'Quantity', 'Status', 'Action']
           : p.page === 'Exceptions'
             ? ['Finding / Case', 'Status', 'Investigation']
             : p.page === 'Approvals'
@@ -152,7 +154,9 @@ export function Resource(p: Props & { page: string; open: (id: string) => void }
                             </button>
                           </td>
                           <td>{String(r.effective_from || '').slice(0, 10)}</td>
-                          <td>{money(r.rate)} / hr</td>
+                          <td>
+                            {money(r.rate)} / {unitLabel(r.unit, 1)}
+                          </td>
                           <td>
                             <Badge>{r.status}</Badge>
                           </td>
@@ -193,7 +197,9 @@ export function Resource(p: Props & { page: string; open: (id: string) => void }
                             </button>
                           </td>
                           <td>{String(r.service_date).slice(0, 10)}</td>
-                          <td>{r.quantity}</td>
+                          <td>
+                            {r.quantity} {r.unit || ''}
+                          </td>
                           <td>
                             <Badge>{r.status}</Badge>
                           </td>
@@ -342,9 +348,17 @@ function CreateForm(p: Props & { page: string; close: () => void }) {
           quantity: f.quantity,
           unit_price: f.unit_price,
           work_reference: f.work_reference,
+          unit: f.unit,
         },
       ]
-      for (const k of ['work_code', 'service_date', 'quantity', 'unit_price', 'work_reference'])
+      for (const k of [
+        'work_code',
+        'service_date',
+        'quantity',
+        'unit_price',
+        'work_reference',
+        'unit',
+      ])
         delete body[k]
     }
     await p.act(async () => {
@@ -384,7 +398,7 @@ function CreateForm(p: Props & { page: string; close: () => void }) {
                   <Field label="Effective from">
                     <input name="effective_from" type="date" defaultValue="2026-10-01" required />
                   </Field>
-                  <Field label="Hourly rate (USD)">
+                  <Field label="Rate (USD per unit)">
                     <input
                       name="rate"
                       type="number"
@@ -393,6 +407,9 @@ function CreateForm(p: Props & { page: string; close: () => void }) {
                       defaultValue="240"
                       required
                     />
+                  </Field>
+                  <Field label="Rate unit">
+                    <UnitSelect />
                   </Field>
                 </>
               ) : (
@@ -417,11 +434,14 @@ function CreateForm(p: Props & { page: string; close: () => void }) {
                   <Field label="Work reference">
                     <input name="work_reference" required placeholder="SHIFT-004" />
                   </Field>
-                  <Field label="Hours">
+                  <Field label="Quantity">
                     <input name="quantity" type="number" min="0.01" step="0.01" required />
                   </Field>
+                  <Field label="Unit of measure">
+                    <UnitSelect />
+                  </Field>
                   {p.page === 'Invoices' && (
-                    <Field label="Billed hourly rate (USD)">
+                    <Field label="Billed rate (USD per unit)">
                       <input
                         name="unit_price"
                         type="number"

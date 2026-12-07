@@ -50,7 +50,7 @@ export function InvoiceDetail(p: Props & { id: string; back: () => void }) {
                 <tr>
                   <th>Line / Work reference</th>
                   <th>Service date</th>
-                  <th className="numeric">Hours</th>
+                  <th className="numeric">Quantity</th>
                   <th className="numeric">Billed rate</th>
                   <th className="numeric">Invoiced</th>
                 </tr>
@@ -63,7 +63,9 @@ export function InvoiceDetail(p: Props & { id: string; back: () => void }) {
                       <small>{l.work_reference || 'No work reference'}</small>
                     </td>
                     <td>{String(l.service_date).slice(0, 10)}</td>
-                    <td className="numeric">{l.quantity}</td>
+                    <td className="numeric">
+                      {l.quantity} {l.unit || ''}
+                    </td>
                     <td className="numeric">{money(l.unit_price)}</td>
                     <td className="numeric">{money(l.amount)}</td>
                   </tr>

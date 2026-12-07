@@ -64,7 +64,7 @@ export function ContractVersions(p: Props) {
           {v.rates.map((r: Row) => (
             <p key={r.work_code}>
               {r.work_code} · {money(r.rate)} / {r.unit}
-              {r.cap_hours ? ` · Cap ${r.cap_hours} hours per line` : ''}
+              {r.cap_hours ? ` · Cap ${r.cap_hours} units per line` : ''}
             </p>
           ))}
           <small className="mono">
@@ -80,7 +80,7 @@ export function ContractVersions(p: Props) {
             <input name="effective_from" type="date" required />
           </label>
           <label className="field">
-            <span>Revised hourly rate (USD)</span>
+            <span>Revised rate (USD per unit)</span>
             <input name="rate" type="number" min="0" step="0.01" required />
           </label>
           <label className="field">

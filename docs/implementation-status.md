@@ -112,3 +112,11 @@ The API suite was rerun after the row-level security commit, so the 146-test cla
 - Ruff check and format passed.
 - The reversal UI panel and contractor facing dispute view remain outstanding. See `docs/ADRs/002-reversal-and-dispute.md`.
 
+## Unit-general assurance (8 December 2026)
+
+- Supported units are hour, tonne and metre across contract rate lines, evidence, invoice lines and staged ingestion. Contract creation persists the requested rate unit. Unsupported units are rejected with 422.
+- The engine prices any unit at a matching unit rate and treats a contract and invoice unit mismatch as unverified.
+- `pytest -q` **159 passed**, 31.84 s. Web `tsc`, Vite build, oxlint and Prettier passed.
+- Weighbridge and tonne evidence policy, drilled-metre policy, and unit selectors in the record editor remain outstanding.
+
+

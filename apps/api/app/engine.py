@@ -244,7 +244,7 @@ def reconcile_line(
             {
                 "rule_code": "R006",
                 "severity": "high",
-                "message": "No approved matching USD hourly contract rate. Amount is unverified.",
+                "message": "No approved matching USD contract rate for this work code and unit. Amount is unverified.",
             }
         )
 

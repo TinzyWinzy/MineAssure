@@ -156,8 +156,8 @@ export function OutcomePanel(p: WorkflowProps & { run: Row; invoiceId: string })
                 <article>
                   <h4>Frozen invoice input</h4>
                   <p>
-                    {line.invoice_source.quantity} hours at USD {line.invoice_source.unit_price}
-                    /hour
+                    {line.invoice_source.quantity} {line.invoice_source.unit || 'units'} at USD{' '}
+                    {line.invoice_source.unit_price} /{line.invoice_source.unit || 'unit'}
                   </p>
                   <small>
                     {line.invoice_source.service_date.slice(0, 10)} ·{' '}
@@ -172,7 +172,7 @@ export function OutcomePanel(p: WorkflowProps & { run: Row; invoiceId: string })
                       {line.contract_source.rates.map((r: Row) => (
                         <small key={r.work_code}>
                           {r.work_code}: USD {r.rate}/{r.unit}
-                          {r.cap_hours ? ` · Per-line cap ${r.cap_hours} hours` : ''}
+                          {r.cap_hours ? ` · Per-line cap ${r.cap_hours} units` : ''}
                         </small>
                       ))}
                     </>
@@ -189,7 +189,7 @@ export function OutcomePanel(p: WorkflowProps & { run: Row; invoiceId: string })
                           className="link-button"
                           onClick={() => setSource({ kind: 'evidence', id: w.id })}
                         >
-                          {w.work_reference} · {w.quantity} hours ↗
+                          {w.work_reference} · {w.quantity} {w.unit || 'units'} ↗
                         </button>
                         <small>
                           {w.status} · Verifier {w.attested_by}

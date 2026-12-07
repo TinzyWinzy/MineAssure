@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from app.models import ContractVersion, InvoiceLine, Membership
+from app.models import ContractVersion, InvoiceLine, Membership, RateLine, WorkRecord
 
 
 def scope(pilot):
@@ -47,6 +47,45 @@ def test_evidence_requires_independent_attestation(client, db, pilot):
         headers=pilot["headers"]("finance_approver"),
     )
     assert repeat.status_code == 409
+
+
+def test_supported_units_are_hour_tonne_and_metre(client, db, pilot):
+    body = {
+        **scope(pilot),
+        "contract_id": pilot["contract"].id,
+        "work_reference": "UNIT-TEST",
+        "quantity": "10",
+        "service_date": "2026-10-10T00:00:00Z",
+    }
+    headers = pilot["headers"]("operations_verifier")
+    rejected = client.post(
+        "/api/v1/evidence", json={**body, "unit": "kg"}, headers=headers
+    )
+    assert rejected.status_code == 422
+    accepted = client.post(
+        "/api/v1/evidence", json={**body, "unit": "tonne"}, headers=headers
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert db.get(WorkRecord, accepted.json()["id"]).unit == "tonne"
+
+
+def test_contract_rate_line_persists_the_requested_unit(client, db, pilot):
+    created = client.post(
+        "/api/v1/contracts",
+        json={
+            **scope(pilot),
+            "contractor_id": pilot["contract"].contractor_id,
+            "title": "Tonne haulage",
+            "effective_from": "2026-01-01T00:00:00Z",
+            "rate": "12",
+            "unit": "tonne",
+        },
+        headers=pilot["headers"]("tenant_admin"),
+    )
+    assert created.status_code == 200, created.text
+    version = db.get(ContractVersion, created.json()["version_id"])
+    rate = db.query(RateLine).filter_by(contract_version_id=version.id).one()
+    assert rate.unit == "tonne"
 
 
 def test_contract_preparer_cannot_approve_own_version(client, db, pilot):

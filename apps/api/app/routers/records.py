@@ -33,6 +33,7 @@ from app.routers.domain import (
     utc,
 )
 from app.services.access import audit, fields, scope
+from app.units import require_supported_unit
 
 router = APIRouter(tags=["records"])
 MODELS = {
@@ -146,6 +147,7 @@ def record_detail(
             if version and version.effective_to
             else None,
             "rate": str(rate.rate) if rate else "0",
+            "unit": rate.unit if rate else "hour",
             "work_code": rate.work_code if rate else "EQ-HIRE",
             "cap_hours": str(rate.cap_hours)
             if rate and rate.cap_hours is not None
@@ -343,8 +345,7 @@ def update_evidence(
     contract = contract_for(
         db, user, body.contract_id, body.org_id, body.site_id, *ROLES["evidence"]
     )
-    if body.unit != "hour":
-        raise HTTPException(422, "Only hour units are supported")
+    require_supported_unit(body.unit)
     row.contract_id, row.contractor_id = contract.id, contract.contractor_id
     for name in ("work_code", "work_reference", "quantity", "unit"):
         setattr(row, name, getattr(body, name))
@@ -383,8 +384,8 @@ def update_invoice(
         .first()
     ):
         raise HTTPException(409, "Supplier invoice reference already exists")
-    if any(line.unit != "hour" for line in body.lines):
-        raise HTTPException(422, "Only hour units are supported")
+    for line in body.lines:
+        require_supported_unit(line.unit)
     row.contract_id, row.contractor_id = contract.id, contract.contractor_id
     row.supplier_invoice_no = body.supplier_invoice_no
     row.fingerprint = hashlib.sha256(

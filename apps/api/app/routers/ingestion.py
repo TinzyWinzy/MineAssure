@@ -30,6 +30,7 @@ from app.routers.domain import (
     contract_for,
 )
 from app.services.access import audit, entity_scope, fields, scope
+from app.units import SUPPORTED_UNITS
 
 router = APIRouter(prefix="/ingestion", tags=["file processing"])
 MAX_BYTES = 2 * 1024 * 1024
@@ -207,8 +208,8 @@ def validate_batch(batch, mapping):
         source = dict(zip(data["headers"], values, strict=True))
         row = {column: source[mapping[column]] for column in columns}
         try:
-            if row["unit"] != "hour":
-                raise ValueError("Only hour units are supported")
+            if row["unit"] not in SUPPORTED_UNITS:
+                raise ValueError(f"Unsupported unit {row['unit']}")
             if batch.kind == "invoice":
                 reference = row.pop("supplier_invoice_no").strip()
                 if not reference or len(reference) > 200:
