@@ -139,6 +139,13 @@ The API suite was rerun after the row-level security commit, so the 146-test cla
 - Added `packages/assurance-rs`, a dependency free crate with exact integer money, quantity and rate primitives, half open date intervals and evidence conservation.
 - `cargo test` **9 passed**. A CI job was added, hosted execution has not been observed.
 
+## Finding validation ladder (8 December 2026)
+
+- Borrowed from the Sentinel Zero validation engine and invariant reporting, recorded in ADR-004. The assurance core adds `ValidationStatus`, `FindingValidation`, remediation on findings, invariant I15 for the validation ladder and differential proof, and invariant I16 for remediation on high severity findings.
+- The scalar confidence score was rejected as false precision. Evidence states remain explicit.
+- Assurance conformance suite **35 passed**. Package version `0.3.0`.
+
+
 
 
 

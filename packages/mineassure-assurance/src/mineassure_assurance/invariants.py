@@ -24,6 +24,7 @@ from mineassure_assurance.entities import (
     ExportBatch,
     ExportLine,
     Finding,
+    FindingValidation,
     Invoice,
     InvoiceLine,
     LineResult,
@@ -35,6 +36,7 @@ from mineassure_assurance.entities import (
     Role,
     RunStatus,
     Severity,
+    ValidationStatus,
     WorkRecord,
     WorkRecordStatus,
 )
@@ -70,6 +72,7 @@ class Index:
     latest_run_by_line: Mapping[str, ReconciliationRun]
     approvals_by_line_result: Mapping[str, tuple[Approval, ...]]
     reversals_by_approval: Mapping[str, tuple[Reversal, ...]]
+    validations_by_finding: Mapping[str, tuple[FindingValidation, ...]]
     export_lines_by_approval: Mapping[str, tuple[ExportLine, ...]]
     audit_by_subject: Mapping[tuple[str, str], tuple[AuditEvent, ...]]
     contracts_by_site_contractor: Mapping[tuple[str, str], tuple[Contract, ...]]
@@ -119,6 +122,9 @@ def build_index(graph: AssuranceGraph, as_of: datetime | None = None) -> Index:
         ),
         reversals_by_approval=_group(
             graph.all(Reversal), lambda reversal: reversal.approval_id
+        ),
+        validations_by_finding=_group(
+            graph.all(FindingValidation), lambda validation: validation.finding_id
         ),
         export_lines_by_approval=_group(
             graph.all(ExportLine), lambda line: line.approval_id
@@ -783,7 +789,9 @@ class ReversalBound(BaseInvariant):
                         "approved reversal has no signature", reversal.id
                     )
                 result = graph.get(LineResult, approval.line_result_id)
-                line = graph.get(InvoiceLine, result.invoice_line_id) if result else None
+                line = (
+                    graph.get(InvoiceLine, result.invoice_line_id) if result else None
+                )
                 invoice = graph.get(Invoice, line.invoice_id) if line else None
                 if invoice is not None and reversal.decided_by == invoice.prepared_by:
                     yield self.violation(
@@ -821,6 +829,111 @@ class ReversalBound(BaseInvariant):
                 )
 
 
+class ValidationLadder(BaseInvariant):
+    code = "I15"
+    title = "A finding is validated by an independent actor with a differential proof"
+
+    def check(self, graph: AssuranceGraph, index: Index) -> Iterable[Violation]:
+        for validation in graph.all(FindingValidation):
+            finding = graph.get(Finding, validation.finding_id)
+            if finding is None:
+                yield self.violation(
+                    "validation references a missing finding", validation.id
+                )
+                continue
+            if len(validation.rationale.strip()) < 3:
+                yield self.violation(
+                    "validation has no rationale", validation.id, finding.id
+                )
+            result = graph.get(LineResult, finding.line_result_id)
+            run = index.runs_by_id.get(result.run_id) if result else None
+            if (
+                run is not None
+                and run.created_by is not None
+                and validation.validator_id == run.created_by
+            ):
+                yield self.violation(
+                    "validator created the run being validated",
+                    validation.id,
+                    run.id,
+                )
+            if validation.status in (
+                ValidationStatus.VALIDATED,
+                ValidationStatus.CONFIRMED,
+            ):
+                amounts = (
+                    validation.baseline_amount,
+                    validation.contested_amount,
+                    validation.differential_amount,
+                )
+                if any(amount is None for amount in amounts):
+                    yield self.violation(
+                        "a validated finding requires baseline, contested and "
+                        "differential amounts",
+                        validation.id,
+                    )
+                else:
+                    baseline, contested, differential = amounts
+                    if (
+                        baseline.currency != contested.currency
+                        or baseline.currency != differential.currency
+                    ):
+                        yield self.violation(
+                            "the differential proof mixes currencies", validation.id
+                        )
+                    elif differential.amount != contested.amount - baseline.amount:
+                        yield self.violation(
+                            "differential amount is not contested minus baseline",
+                            validation.id,
+                            amount=differential,
+                        )
+            if validation.status == ValidationStatus.CONFIRMED:
+                if not validation.signature:
+                    yield self.violation(
+                        "a confirmed validation has no signature", validation.id
+                    )
+                prior = tuple(
+                    item
+                    for item in index.validations_by_finding.get(finding.id, ())
+                    if item.id != validation.id
+                    and item.status == ValidationStatus.VALIDATED
+                    and item.decided_at <= validation.decided_at
+                )
+                if not prior:
+                    yield self.violation(
+                        "confirmation requires an earlier validation",
+                        validation.id,
+                        finding.id,
+                    )
+        for finding_id, validations in index.validations_by_finding.items():
+            active = tuple(
+                validation
+                for validation in validations
+                if validation.superseded_by is None
+            )
+            if len(active) > 1:
+                yield self.violation(
+                    "more than one active validation exists for a finding",
+                    finding_id,
+                    *[validation.id for validation in active],
+                )
+
+
+class FindingRemediation(BaseInvariant):
+    code = "I16"
+    title = "Every high severity finding states a remediation"
+
+    def check(self, graph: AssuranceGraph, index: Index) -> Iterable[Violation]:
+        for finding in graph.all(Finding):
+            if (
+                finding.severity in (Severity.HIGH, Severity.BLOCKING)
+                and not (finding.remediation or "").strip()
+            ):
+                yield self.violation(
+                    "high severity finding has no remediation", finding.id
+                )
+
+
 DEFAULT_INVARIANTS: tuple[Invariant, ...] = (
     RateUniqueness(),
     EvidenceConservation(),
@@ -836,4 +949,6 @@ DEFAULT_INVARIANTS: tuple[Invariant, ...] = (
     CurrencyConsistency(),
     FutureFact(),
     ReversalBound(),
+    ValidationLadder(),
+    FindingRemediation(),
 )

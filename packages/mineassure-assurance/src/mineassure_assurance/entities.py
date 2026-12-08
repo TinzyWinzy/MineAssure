@@ -110,6 +110,14 @@ class Severity(StrEnum):
     BLOCKING = "blocking"
 
 
+class ValidationStatus(StrEnum):
+    CANDIDATE = "candidate"
+    REQUIRES_EVIDENCE = "requires_evidence"
+    VALIDATED = "validated"
+    CONFIRMED = "confirmed"
+    LIKELY_FALSE_POSITIVE = "likely_false_positive"
+
+
 class DisputeState(StrEnum):
     OPEN = "open"
     EVIDENCE_REQUESTED = "evidence_requested"
@@ -282,6 +290,7 @@ class ReconciliationRun:
     created_at: datetime
     status: RunStatus
     supersedes_id: str | None = None
+    created_by: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +316,29 @@ class Finding:
     severity: Severity
     classification: str
     amount: Money | None = None
+    remediation: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class FindingValidation:
+    """An append only step on the validation ladder of one finding.
+
+    A rule hit starts as a candidate. Validation records the differential
+    proof, the independent validator and the decision. Supersession keeps the
+    history instead of editing it.
+    """
+
+    id: str
+    finding_id: str
+    status: ValidationStatus
+    validator_id: str
+    decided_at: datetime
+    rationale: str
+    baseline_amount: Money | None = None
+    contested_amount: Money | None = None
+    differential_amount: Money | None = None
+    signature: str | None = None
+    superseded_by: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

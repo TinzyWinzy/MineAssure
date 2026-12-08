@@ -80,6 +80,13 @@
       "unverified",
       "conflicting"
     ],
+    "ValidationStatus": [
+      "candidate",
+      "requires_evidence",
+      "validated",
+      "confirmed",
+      "likely_false_positive"
+    ],
     "WorkRecordStatus": [
       "unattested",
       "attested",
@@ -158,6 +165,16 @@
       "code": "I14",
       "severity": "blocking",
       "title": "A reversal is bounded by the original approval and independent authority"
+    },
+    {
+      "code": "I15",
+      "severity": "blocking",
+      "title": "A finding is validated by an independent actor with a differential proof"
+    },
+    {
+      "code": "I16",
+      "severity": "blocking",
+      "title": "Every high severity finding states a remediation"
     }
   ],
   "nodes": [
@@ -587,9 +604,62 @@
         {
           "name": "amount",
           "type": "Money | None"
+        },
+        {
+          "name": "remediation",
+          "type": "str | None"
         }
       ],
       "name": "Finding"
+    },
+    {
+      "fields": [
+        {
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "name": "finding_id",
+          "type": "str"
+        },
+        {
+          "name": "status",
+          "type": "ValidationStatus"
+        },
+        {
+          "name": "validator_id",
+          "type": "str"
+        },
+        {
+          "name": "decided_at",
+          "type": "datetime"
+        },
+        {
+          "name": "rationale",
+          "type": "str"
+        },
+        {
+          "name": "baseline_amount",
+          "type": "Money | None"
+        },
+        {
+          "name": "contested_amount",
+          "type": "Money | None"
+        },
+        {
+          "name": "differential_amount",
+          "type": "Money | None"
+        },
+        {
+          "name": "signature",
+          "type": "str | None"
+        },
+        {
+          "name": "superseded_by",
+          "type": "str | None"
+        }
+      ],
+      "name": "FindingValidation"
     },
     {
       "fields": [
@@ -817,6 +887,10 @@
         },
         {
           "name": "supersedes_id",
+          "type": "str | None"
+        },
+        {
+          "name": "created_by",
           "type": "str | None"
         }
       ],

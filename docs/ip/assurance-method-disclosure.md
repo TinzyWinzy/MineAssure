@@ -69,7 +69,11 @@ An approval is bound to the run snapshot it references. If a newer completed run
 
 ### 4.9 Executable invariant set
 
-Fourteen invariants are checked over the graph, I1 to I14 as recorded in `packages/mineassure-assurance/src/mineassure_assurance/invariants.py`. They cover rate uniqueness, evidence conservation, duplicate claims, support bounds, approval bounds, separation of duties, staleness, export immutability, audit completeness, non accusatory findings, non negative amounts, currency consistency, future facts and reversal bounds. Verification is deterministic and ordered.
+Sixteen invariants are checked over the graph, I1 to I16 as recorded in `packages/mineassure-assurance/src/mineassure_assurance/invariants.py`. They cover rate uniqueness, evidence conservation, duplicate claims, support bounds, approval bounds, separation of duties, staleness, export immutability, audit completeness, non accusatory findings, non negative amounts, currency consistency, future facts, reversal bounds, finding validation and remediation. Verification is deterministic and ordered.
+
+### 4.10 Validation ladder
+
+A rule hit is a candidate, not a proof. A finding validation record carries a status from candidate through requires evidence, validated, confirmed or likely false positive, the validator identity, a rationale, and for validated or confirmed statuses a differential proof consisting of the baseline amount, the contested amount and their difference. Confirmation requires an earlier validation record and a signature, and the validator cannot be the creator of the run. High severity findings must carry a remediation. This separates a machine classification from an independently validated exception.
 
 ## 5. The technical contribution of the combination
 
@@ -135,12 +139,12 @@ Trade secret protection requires access control, confidentiality agreements, nee
 | Artifact | Location |
 | --- | --- |
 | Executable core | `packages/mineassure-assurance/src/mineassure_assurance/` |
-| Entity ontology, 26 node classes | `packages/mineassure-assurance/src/mineassure_assurance/entities.py` |
-| Invariant engine, I1 to I14 | `packages/mineassure-assurance/src/mineassure_assurance/invariants.py` |
+| Entity ontology, 27 node classes | `packages/mineassure-assurance/src/mineassure_assurance/entities.py` |
+| Invariant engine, I1 to I16 | `packages/mineassure-assurance/src/mineassure_assurance/invariants.py` |
 | Deterministic verifier | `packages/mineassure-assurance/src/mineassure_assurance/verify.py` |
 | Portable snapshot codec | `packages/mineassure-assurance/src/mineassure_assurance/snapshot.py` |
 | Machine readable ontology | `docs/assurance/ontology.json` |
-| Conformance tests, 28 passing | `packages/mineassure-assurance/tests/test_ontology.py` |
+| Conformance tests, 35 passing | `packages/mineassure-assurance/tests/test_ontology.py` |
 
 The test suite includes one baseline graph that satisfies every invariant, one targeted mutation per invariant, a generated conservation property over 100 cases, a snapshot round trip and a CLI contract test.
 

@@ -7,9 +7,9 @@ An executable specification of the MineAssure assurance method. It is a dependen
 | Module | Responsibility |
 | --- | --- |
 | `primitives.py` | Exact `Money`, `Rate`, `Quantity` and half open `DateInterval`. Currency and unit mismatches raise, they never convert silently. |
-| `entities.py` | 26 typed ontology nodes, from contract versions and attested work records to approvals, reversals, exports, audit events and disputes. |
+| `entities.py` | 27 typed ontology nodes, from contract versions and attested work records to approvals, reversals, finding validations, exports, audit events and disputes. |
 | `graph.py` | An append only, typed graph. A fact is never edited in place. |
-| `invariants.py` | Fourteen machine checked invariants, I1 to I14. |
+| `invariants.py` | Sixteen machine checked invariants, I1 to I16. |
 | `verify.py` | Deterministic verification. Violations are ordered by invariant, subject and message. |
 | `snapshot.py` | Type driven JSON snapshots of a graph. |
 | `document.py` | Generates the machine readable ontology from the Python types. |
@@ -46,6 +46,8 @@ The CLI exit codes are part of the contract. 0 means no blocking violation, 1 me
 | I12 | One currency flows through a contract, invoice, decision and export. | No mixed currency chain. |
 | I13 | No fact is recorded after the verification instant. | Verification is reproducible as of a point in time. |
 | I14 | A reversal is bounded by the original approval and independent authority. | A correction cannot exceed what it corrects or be decided by the original approver. |
+| I15 | A finding is validated by an independent actor with a differential proof. | A rule hit is never confused with a proven exception. |
+| I16 | Every high severity finding states a remediation. | A finding tells the reviewer what to do next. |
 
 ## Design rules
 

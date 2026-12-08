@@ -31,6 +31,7 @@ from mineassure_assurance.entities import (
     ExportBatch,
     ExportLine,
     Finding,
+    FindingValidation,
     Invoice,
     InvoiceLine,
     LineResult,
@@ -48,6 +49,7 @@ from mineassure_assurance.entities import (
     Site,
     TrustLevel,
     User,
+    ValidationStatus,
     WorkRecord,
     WorkRecordStatus,
 )
@@ -55,6 +57,7 @@ from mineassure_assurance.graph import AssuranceGraph
 from mineassure_assurance.invariants import (
     DEFAULT_INVARIANTS,
     EvidenceConservation,
+    ValidationLadder,
 )
 from mineassure_assurance.primitives import (
     AssuranceValueError,
@@ -544,6 +547,206 @@ def test_valid_reversal_passes() -> None:
         )
     )
     assert verify(graph, as_of=AS_OF).ok()
+
+
+def _validated_finding(
+    graph, *, remediation="Check the effective rate line for the service date."
+):
+    graph.add(
+        Finding(
+            "find-1",
+            "lr-1",
+            "R001",
+            Severity.MEDIUM,
+            "rate exceeded",
+            _money("5200"),
+            remediation,
+        )
+    )
+    return "find-1"
+
+
+def test_i15_differential_must_equal_contested_minus_baseline() -> None:
+    graph = baseline()
+    _validated_finding(graph)
+    graph.add(
+        FindingValidation(
+            "fv-1",
+            "find-1",
+            ValidationStatus.VALIDATED,
+            "u-finance",
+            T2,
+            "Compared rate and evidence",
+            _money("34800"),
+            _money("40000"),
+            _money("6000"),
+        )
+    )
+    assert "I15" in codes(graph)
+
+
+def test_i15_confirmation_requires_an_earlier_validation() -> None:
+    graph = baseline()
+    _validated_finding(graph)
+    graph.add(
+        FindingValidation(
+            "fv-2",
+            "find-1",
+            ValidationStatus.CONFIRMED,
+            "u-finance",
+            T3,
+            "Confirmed after review",
+            _money("34800"),
+            _money("40000"),
+            _money("5200"),
+            signature="sig-2",
+        )
+    )
+    assert "I15" in codes(graph)
+
+
+def test_i15_a_valid_ladder_passes() -> None:
+    graph = baseline()
+    _validated_finding(graph)
+    graph.add(
+        FindingValidation(
+            "fv-1",
+            "find-1",
+            ValidationStatus.VALIDATED,
+            "u-finance",
+            T2,
+            "Compared rate and evidence",
+            _money("34800"),
+            _money("40000"),
+            _money("5200"),
+            superseded_by="fv-2",
+        )
+    )
+    graph.add(
+        FindingValidation(
+            "fv-2",
+            "find-1",
+            ValidationStatus.CONFIRMED,
+            "u-auditor",
+            T3,
+            "Confirmed after independent review",
+            _money("34800"),
+            _money("40000"),
+            _money("5200"),
+            signature="sig-2",
+        )
+    )
+    assert verify(graph, as_of=AS_OF).ok()
+
+
+def test_i15_validator_cannot_be_the_run_creator() -> None:
+    graph = AssuranceGraph()
+    graph.add(
+        ReconciliationRun(
+            "run-x", "hash", "rules-1", T2, RunStatus.COMPLETED, created_by="u-x"
+        )
+    )
+    graph.add(
+        LineResult(
+            "lr-x",
+            "run-x",
+            "il-x",
+            _money("40000"),
+            _money("34800"),
+            _money("0"),
+            _money("5200"),
+            Outcome.PARTIALLY_SUPPORTED,
+        )
+    )
+    graph.add(
+        Finding(
+            "f-x",
+            "lr-x",
+            "R001",
+            Severity.MEDIUM,
+            "rate exceeded",
+            _money("5200"),
+            "Check the rate line.",
+        )
+    )
+    graph.add(
+        FindingValidation(
+            "fv-x",
+            "f-x",
+            ValidationStatus.VALIDATED,
+            "u-x",
+            T3,
+            "Self review",
+            _money("34800"),
+            _money("40000"),
+            _money("5200"),
+        )
+    )
+    assert "I15" in verify(graph, invariants=(ValidationLadder(),)).by_invariant()
+
+
+def test_i15_only_one_active_validation() -> None:
+    graph = baseline()
+    _validated_finding(graph)
+    graph.add(
+        FindingValidation(
+            "fv-1",
+            "find-1",
+            ValidationStatus.VALIDATED,
+            "u-finance",
+            T2,
+            "First review",
+            _money("34800"),
+            _money("40000"),
+            _money("5200"),
+        )
+    )
+    graph.add(
+        FindingValidation(
+            "fv-2",
+            "find-1",
+            ValidationStatus.REQUIRES_EVIDENCE,
+            "u-auditor",
+            T3,
+            "Second review",
+        )
+    )
+    assert "I15" in codes(graph)
+
+
+def test_i16_high_severity_requires_remediation() -> None:
+    graph = baseline()
+    graph.add(
+        Finding(
+            "find-high",
+            "lr-1",
+            "R002",
+            Severity.HIGH,
+            "quantity exceeded",
+            _money("5200"),
+        )
+    )
+    assert "I16" in codes(graph)
+
+
+def test_validation_snapshot_round_trip() -> None:
+    graph = baseline()
+    _validated_finding(graph)
+    graph.add(
+        FindingValidation(
+            "fv-1",
+            "find-1",
+            ValidationStatus.VALIDATED,
+            "u-finance",
+            T2,
+            "Compared rate and evidence",
+            _money("34800"),
+            _money("40000"),
+            _money("5200"),
+        )
+    )
+    restored = decode_graph(json.loads(json.dumps(encode_graph(graph))))
+    assert verify(restored) == verify(graph)
 
 
 def test_conservation_property_over_generated_allocations() -> None:
