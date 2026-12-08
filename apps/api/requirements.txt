@@ -1,0 +1,14 @@
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.6
+alembic==1.20.1
+psycopg[binary]==3.3.6
+pydantic==2.14.1
+pydantic-settings==2.16.1
+python-jose[cryptography]==3.5.0
+bcrypt==5.0.0
+python-multipart==0.0.32
+openpyxl==3.1.5
+defusedxml==0.7.1
+# Optional object storage backend (set STORAGE_BACKEND=s3 to use).
+boto3==1.35.0

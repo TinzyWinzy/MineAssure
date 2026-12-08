@@ -93,6 +93,14 @@ def _assert_rls_subject() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if settings.allow_demo_login and settings.environment not in (
+        "development",
+        "test",
+    ):
+        logging.getLogger(__name__).warning(
+            "ALLOW_DEMO_LOGIN is enabled; password login is limited to "
+            "demo.local synthetic accounts"
+        )
     _assert_rls_subject()
     stop = threading.Event()
     thread = None

@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     worker_in_process: bool = False
     worker_poll_seconds: int = 15
     worker_lazy: bool = False
+    # Synthetic demonstration hosts only. Outside development/test this is the
+    # single switch that permits password login, and it is further limited to
+    # @demo.local accounts so it cannot mint a token for a real customer.
+    allow_demo_login: bool = False
     cron_secret: str | None = None
     storage_backend: str = "local"
     storage_root: str = "storage"

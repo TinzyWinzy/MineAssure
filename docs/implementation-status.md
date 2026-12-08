@@ -1,8 +1,8 @@
-# MineAssure implementation status
+﻿# MineAssure implementation status
 
-Updated: 26 October 2026. Release: **verified synthetic local pilot; not a production release**.
+Updated: 8 December 2026. Release: **verified synthetic local pilot; not a production release**.
 
-## DONE — implemented local pilot
+## DONE â€” implemented local pilot
 
 - React/TypeScript interface: sign-in, scoped site selection, dashboard/drill-down, contractors, contracts, immutable version history and revision drafting, evidence registration/import/independent attestation, invoice input/import/review, investigations/comments, finance approvals, immutable exports, audit and site/user administration.
 - Server-derived identity with fresh tenant/site/role grants, independent contract/evidence/finance decisions, USD 50,000 per-line finance authority, stale-version rejection, live membership revocation and fail-closed hosted configuration.
@@ -24,7 +24,7 @@ Updated: 26 October 2026. Release: **verified synthetic local pilot; not a produ
 | `pwsh -File scripts/stop-local.ps1`, then start again | Passed: recorded process trees stopped, database retained and services restarted. Repeated startup reused running processes. |
 | `pwsh -File scripts/verify-local.ps1` | Passed: backend Ruff lint/format, Alembic upgrade/drift, engine mypy, 126 PostgreSQL tests, frontend lint/build. |
 | `pytest` portion of verification | **126 passed**, one upstream Starlette/httpx deprecation warning. Includes golden financial cases, RBAC/IDOR/SoD, concurrent allocation, concurrent worker claims, retry/replay, revocation and immutable export tests. |
-| `npm run test:e2e` | **5 passed**: file upload/mapping/ingestion → invoice edit → evidence links → mathematical output; supplier/invoice CRUD; independent evidence → queued assessment → partial finance approval/export; mobile WCAG A/AA axe smoke checks and no page overflow; site/user provisioning and revocation. |
+| `npm run test:e2e` | **5 passed**: file upload/mapping/ingestion â†’ invoice edit â†’ evidence links â†’ mathematical output; supplier/invoice CRUD; independent evidence â†’ queued assessment â†’ partial finance approval/export; mobile WCAG A/AA axe smoke checks and no page overflow; site/user provisioning and revocation. |
 | `python scripts/benchmark-persistence.py` | 1,000 persisted lines in **11.8475 s**. Includes rate/evidence queries, locks, allocations, snapshots, findings/cases and output. Excludes fixture ingestion and network HTTP. Benchmark data rolled back. |
 | `python scripts/backup-local.py` | Passed: snapshot-consistent dump restored into a separate native database; all **26 table counts matched**. Source database unchanged. |
 | `python scripts/export-openapi.py` | Refreshed `docs/openapi.json` with implemented routes. |
@@ -32,7 +32,7 @@ Updated: 26 October 2026. Release: **verified synthetic local pilot; not a produ
 
 Backup identifiers and exact reference environment are in `verification-delivery.md`. Start, verify and stop instructions are in `local-development.md`.
 
-## PARTIAL — remaining master-build requirements
+## PARTIAL â€” remaining master-build requirements
 
 - Production OIDC/SSO/MFA and customer-specific approval/delegation configuration are not implemented. Development auth is disabled outside development/test.
 - Application tenant/site checks are tested; PostgreSQL RLS is implemented on all
@@ -46,7 +46,7 @@ Backup identifiers and exact reference environment are in `verification-delivery
 - Type checking passes for the pure engine and frontend. Whole-backend mypy still reports legacy SQLAlchemy Column typing and optional-value errors; no claim of full backend typing is made.
 - API pagination exists for key resources; some lists remain bounded. Broad automated UI coverage, load/soak testing and a full accessibility audit beyond the tested journeys remain outstanding.
 
-## NOT STARTED — external/customer release gates
+## NOT STARTED â€” external/customer release gates
 
 Production hosting approval, identity-provider provisioning, customer data-use permission, jurisdiction/tax/pricing policy sign-off, independently trusted operational sources, retention/SLA/monitoring, encrypted off-site scheduled backups and measured production RPO/RTO. No ERP, payment, Anaplan or telemetry integration is connected. Customer UAT and independent production security review are not complete.
 
@@ -55,7 +55,7 @@ The previous delivery lacked record edit/delete controls, staged file ingestion 
 
 ## Data hygiene and key custody (28 October 2026)
 
-- Added `docs/data-classification.md` with field-level levels (C1�?"C5), emitted-data inventory, retention notes and pre-customer open items.
+- Added `docs/data-classification.md` with field-level levels (C1ï¿½?"C5), emitted-data inventory, retention notes and pre-customer open items.
 - Migration `0010` adds `import_batches.purged_at/purged_by` and removes `evidence_files.scan_status`. The flag implied malware scanning that no code performed; the table has no writer. Quarantine must return with a real scanner and writer.
 - `POST /api/v1/ingestion/{batch_id}/purge` (tenant administrator) removes original bytes after import, keeps checksum/processed rows/errors/record links, writes a `file.source_purged` audit event, is idempotent, and makes the source download return 410. Staged/validated batches are refused. UI control added to the Files results panel.
 - Signing-key encryption is now separated from the session secret: `SIGNING_KEY_SECRET` is required in production and must differ from `SECRET_KEY`. Existing development keys remain readable through a dev/test-only fallback; production has none. This remains server-side custody, not user-held non-repudiation.
@@ -145,8 +145,20 @@ The API suite was rerun after the row-level security commit, so the 146-test cla
 - The scalar confidence score was rejected as false precision. Evidence states remain explicit.
 - Assurance conformance suite **35 passed**. Package version `0.3.0`.
 
+## Demonstration host readiness (8 December 2026)
 
+- Fixed a real navigation defect that the browser suite had been failing on since the screen split. The fixed sidebar had no scroll container, so at 1280x720 the Settings link rendered at y=763 and could be reached neither by the page nor by Playwright. The administrator provisioning journey timed out for that reason. `index.css` now scrolls inside the sidebar.
+- Added `ALLOW_DEMO_LOGIN`. A hosted demonstration still runs production guards, and production mode hard disables development login, so without a bounded switch the demo has no entry point. Outside development and test the flag permits password login only for `@demo.local` accounts and logs a warning at startup.
+- Added `scripts/reset-demo.py`. It refuses in production, refuses as `mineassure_app`, refuses when any organisation other than `org-demo` exists, preserves `alembic_version` and reseeds the fixture. A demonstration is stateful because approvals are immutable, so a reset between visitors is a requirement, not a convenience.
+- Added `docs/deployment-vercel.md` and replaced the legacy `apps/api/vercel.json` with a functions and rewrite configuration. The hosted deployment has **not been executed** because it needs Vercel, Neon and R2 credentials.
+- The inline serverless drain now logs failures at warning level with a traceback. It previously logged at debug, so a stuck job and a slow job looked identical.
 
+| Check (8 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against native PostgreSQL | **171 passed**, 58.28 s, one upstream Starlette/httpx warning. |
+| `npm run test:e2e` | **5 passed**, 25.9 s, including the admin journey that failed before the sidebar fix. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 47 files formatted. |
+| `npm run lint`, `format:check`, `build` | Pass, 40 modules. |
+| `scripts/reset-demo.py --yes` | Emptied 29 tables, preserved `alembic_version`, reseeded the demo. |
 
-
-
+- GitHub Actions has not executed since 28 October 2026. Every run created on 8 December failed in about three seconds without running a step, with the annotation that the account is locked due to a billing issue. Hosted CI is therefore not evidence for any December change, and the GHCR publish job is dormant until billing is restored.

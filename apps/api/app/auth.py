@@ -79,7 +79,19 @@ def get_current_user(
 
 
 def dev_login_enabled() -> bool:
-    return settings.environment in ("development", "test")
+    if settings.environment in ("development", "test"):
+        return True
+    return bool(settings.allow_demo_login)
+
+
+def demo_login_email_allowed(email: str) -> bool:
+    """Bound password login on a hosted demonstration to synthetic accounts.
+
+    A demonstration host still runs with production guards, so the only way a
+    visitor can sign in is the seeded fixture. Restricting the domain means a
+    misconfigured flag cannot issue a token for a real tenant account.
+    """
+    return email.strip().lower().endswith("@demo.local")
 
 
 def authorize(user, org_id: str, site_id: str | None, *roles: str):

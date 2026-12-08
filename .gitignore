@@ -18,3 +18,21 @@ backups/
 *.db
 *.sqlite
 .DS_Store
+
+# Commercial and third-party material. This repository is public, so partner
+# conversations, financing papers and unreleased decks stay out of history.
+/Discovery Call*.txt
+/InfoPacket.pdf
+/MineAssure_Expansion_Roadmap.pdf
+/MineAssure_Financing_Addendum_Samad.pdf
+/Pilot_Proposal_Starseed.pdf
+/Pilot_Run_of_Show.pdf
+/Pitch_Deck_Starseed.pdf
+/docs/pitch/ava-*
+/docs/pitch/deck-starseed.html
+/docs/pitch/financing-addendum-samad.html
+/docs/pitch/mineassure-samad-send.*
+/docs/pitch/pilot-proposal-starseed.html
+/docs/pitch/run-of-show-starseed.html
+/docs/pitch/samad-follow-up-email.md
+/docs/pitch/tinotenda-background.*

@@ -138,6 +138,12 @@ small {
   flex-direction: column;
   padding: 28px 15px 24px;
   z-index: 10;
+  /* Short laptop viewports (720px and below) overflow the fixed sidebar, which
+     puts the last navigation item out of reach because the page body cannot
+     scroll it into view. Scrolling inside the sidebar keeps every section
+     reachable, including Settings on a 1280x720 screen. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .brand {
   font-size: 20px;

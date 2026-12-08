@@ -26,6 +26,28 @@ def test_dev_login_disabled_in_production(client, monkeypatch):
     )
 
 
+def test_demo_login_flag_is_bounded_to_synthetic_accounts(client, pilot, monkeypatch):
+    """A hosted demonstration may sign in the fixture and nothing else.
+
+    The flag exists so a synthetic demo can run with production guards on. If it
+    were a blanket switch it would become a production backdoor, so the email
+    domain is checked as well as the flag.
+    """
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "allow_demo_login", True)
+    email = f"{pilot['users']['ap_analyst']}@demo.local"
+    allowed = client.post(
+        "/api/v1/auth/dev-login", json={"email": email, "password": "demo"}
+    )
+    assert allowed.status_code == 200
+    blocked = client.post(
+        "/api/v1/auth/dev-login",
+        json={"email": "financial.controller@mine.example", "password": "demo"},
+    )
+    assert blocked.status_code == 403
+    assert blocked.json()["detail"] == "demo login is limited to demo.local accounts"
+
+
 def test_business_routes_require_auth(client):
     for path in (
         "/api/v1/invoices",

@@ -1,0 +1,142 @@
+# Vercel demonstration host with Neon and R2
+
+Scope. This is a hosting path for the **synthetic demonstration only**. It is not a production deployment, it does not change the release gates in `implementation-status.md`, and it must never be pointed at a real mine, contractor or invoice.
+
+Status of this document. The configuration and code changes are in the repository and covered by tests. The hosted deployment itself has **not been executed** from this workspace because it needs a Vercel account, a Neon project and an R2 bucket. Treat every step below as a checklist to run, not as a reproduced result.
+
+## What runs where, and why not entirely on Vercel
+
+| Part | Runs on | Why |
+| --- | --- | --- |
+| Web client | Vercel static build | `apps/web` already builds to `dist` with SPA rewrites. |
+| API | Vercel Functions | `apps/api/api/index.py` exposes the FastAPI `app`; Fluid compute allows 300 seconds, and the 1,000 line benchmark is 11.85 seconds. |
+| Database | Neon Postgres | Vercel Postgres was retired and moved to Neon in December 2024. New projects install a Marketplace integration. |
+| Uploaded file bytes | Cloudflare R2 through the existing S3 adapter | The Vercel filesystem is read only except `/tmp`, and `/tmp` is per instance and ephemeral, so `LocalStorage` loses uploads. |
+| Reconciliation worker | No durable worker. Inline drain on job poll, plus an optional cron backstop | Functions have no background process, and Vercel Cron on Hobby is once per day. |
+
+Two consequences follow from the table and both matter for correctness, not just cost.
+
+The database must use the **direct, unpooled** Neon connection string. The API sets session level GUCs with `set_config(..., false)` to carry tenant context across commits inside one request. A transaction pooling endpoint can move a session between backend connections mid request and silently drop that context.
+
+The API must connect as `mineassure_app`, not the database owner. `app/main.py` fails startup in production when the connection is a superuser, has `BYPASSRLS`, owns `invoices`, or when RLS is not enabled. That check is the guard that stops a demo deployment from quietly losing tenant isolation.
+
+## Prerequisites
+
+- A Vercel account and two projects, one for the API and one for the web client.
+- A Neon project in `eu-central-1` (Frankfurt), to match the `fra1` function region.
+- A Cloudflare R2 bucket and an API token with object read and write on that bucket.
+- The repository pushed to GitHub, because both Vercel projects build from the repository.
+- Local Python environment `apps/api/.venv` for migrations.
+
+## Step 1, database, migrations and the application role
+
+Copy the **direct** connection string from Neon. It looks like `postgresql://neondb_owner:PASSWORD@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require`.
+
+Create the application role in the Neon console before running migrations. Neon can create roles by SQL, but the console avoids any question about `CREATEROLE` on the owner role, and it sets the password. Name it `mineassure_app`.
+
+Then run migrations as the owner from the repository root. Migration `0011` sees the role already exists, skips creation, and applies the grants and policies.
+
+```powershell
+$env:DATABASE_URL = "postgresql+psycopg://neondb_owner:PASSWORD@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require"
+$env:ENVIRONMENT = "development"
+apps/api/.venv/Scripts/python.exe -m alembic upgrade head
+```
+
+Re-apply the table grant once after migrations, so any table created outside the three migrations that grant explicitly is still reachable.
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO mineassure_app;
+GRANT USAGE ON SCHEMA public TO mineassure_app;
+GRANT EXECUTE ON FUNCTION public.app_tenant_visible(text) TO mineassure_app;
+```
+
+Seed the synthetic fixture while the local process is still in development mode. `seed.py` refuses to run outside development and test, which is deliberate. The database does not remember the environment, so seeding from your machine is safe and the deployed app can still run production guards.
+
+```powershell
+apps/api/.venv/Scripts/python.exe seed.py
+```
+
+Expected counts for the seeded state, 4 invoices, 3 with current runs, one approved line only after a browser decision. See `docs/demo-walkthrough.md`.
+
+## Step 2, API project on Vercel
+
+New project, import the repository, root directory `apps/api`, framework preset **None**. `apps/api/vercel.json` supplies the rewrite and `maxDuration`.
+
+Environment variables, all set for Production and Preview unless noted.
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | `postgresql+psycopg://mineassure_app:APP_PASSWORD@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require` |
+| `SECRET_KEY` | long random string |
+| `SIGNING_KEY_SECRET` | different long random string, required to differ from `SECRET_KEY` |
+| `ENVIRONMENT` | `production` |
+| `ALLOW_DEMO_LOGIN` | `true` |
+| `CORS_ORIGINS` | `https://<web-project>.vercel.app` |
+| `WORKER_IN_PROCESS` | `false` |
+| `WORKER_LAZY` | `true` |
+| `CRON_SECRET` | long random string |
+| `STORAGE_BACKEND` | `s3` |
+| `S3_BUCKET` | R2 bucket name |
+| `S3_REGION` | `auto` |
+| `S3_ENDPOINT_URL` | `https://<account-id>.r2.cloudflarestorage.com` |
+| `S3_ACCESS_KEY_ID` | R2 token id |
+| `S3_SECRET_ACCESS_KEY` | R2 token secret |
+
+`ALLOW_DEMO_LOGIN` is the one deliberate departure from the production posture. It permits password login only for accounts ending in `@demo.local`, and the API logs a warning at startup when it is on. Without it a production mode deployment has no way to sign in, because development login is hard disabled outside development and test. The bound is tested in `apps/api/tests/test_api.py`.
+
+Deploy, then check `GET /health` and `GET /ready`. If every route returns 500, read the function log for the RLS startup assertion, which means `DATABASE_URL` is the owner role rather than `mineassure_app`.
+
+## Step 3, web project on Vercel
+
+New project, same repository, root directory `apps/web`. `apps/web/vercel.json` already sets the Vite build and the SPA rewrite. Add a build time variable.
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_URL` | `https://<api-project>.vercel.app/api/v1` |
+
+`VITE_API_URL` is baked into the bundle at build time, so change it, then redeploy. A wrong value fails at sign in, not at build.
+
+## Step 4, close CORS
+
+Set `CORS_ORIGINS` on the API to the exact web origin, no wildcard, no trailing slash, then redeploy the API. Credentialed CORS rejects wildcards.
+
+## Step 5, reset between visitors
+
+The demo fixture is stateful. Approval is immutable, export is final, and a second visitor meets a dead button. From your machine, against Neon, with the owner URL and development mode.
+
+```powershell
+$env:ENVIRONMENT = "development"
+$env:DATABASE_URL = "postgresql+psycopg://neondb_owner:PASSWORD@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require"
+apps/api/.venv/Scripts/python.exe scripts/reset-demo.py --yes
+```
+
+The script refuses to run in production, refuses to run as `mineassure_app`, and refuses to wipe a database that holds any organisation other than `org-demo`. Never expose it over HTTP.
+
+## Step 6, smoke test the seven step flow
+
+On a phone, on mobile data, not office wifi.
+
+1. Sign in as `ap@demo.local` with `demo`.
+2. Dashboard shows invoiced 47,200, supported 34,800, **variance 5,200**, unverified 7,200.
+3. Open `ACME-2026-041`, run reconciliation, wait for completion. The totals must match step 2.
+4. Open `ACME-2026-042`, confirm 2,400 reads as unverified and cannot be approved.
+5. Sign in as `finance@demo.local`, approve a partial amount on a line, export.
+6. Open the dispute screen, record a dispute, download the evidence bundle.
+7. Reset with the script, reload, confirm the signature and the approval button are back in the opening state.
+
+If step 3 hangs on running, the inline drain failed. Check the API log at warning level, because that failure is logged with a traceback rather than swallowed.
+
+## Failure modes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Every route 500 after deploy | `DATABASE_URL` is the Neon owner role | Use `mineassure_app`, confirm RLS is enabled on `invoices` |
+| `Cross tenant context` or empty lists | Pooled connection string | Use the direct unpooled URL |
+| Uploads vanish or 500 | `STORAGE_BACKEND=local` on serverless | Set `s3` and the R2 variables |
+| Sign in returns 403 | `ALLOW_DEMO_LOGIN` unset, or the email is not `@demo.local` | Set the flag, use the seeded accounts |
+| Job stays on running | Inline drain raised | Read the warning log, retry, then fix the underlying error |
+| Export download empty | Response body limit is 4.5 MB | Not reachable at this fixture size, but stream if exports grow |
+
+## Not covered
+
+No malware scanning, no signed private retrieval, no OIDC or MFA, no encrypted off site backup, no production SLA. `docs/threat-model.md` and `docs/security-deployment-runbook.md` still govern any use beyond synthetic demonstration. Preview deployments should not share the production Neon branch.

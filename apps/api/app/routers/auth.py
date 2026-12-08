@@ -4,11 +4,13 @@ from sqlalchemy.orm import Session
 
 from app.auth import (
     create_access_token,
+    demo_login_email_allowed,
     dev_login_enabled,
     get_current_user,
     memberships_of,
     verify_password,
 )
+from app.config import settings
 from app.db import get_db
 from app.models import Membership, User
 
@@ -29,6 +31,14 @@ class DevLoginResponse(BaseModel):
 def dev_login(body: DevLoginRequest, db: Session = Depends(get_db)):
     if not dev_login_enabled():
         raise HTTPException(status_code=403, detail="dev login disabled")
+    if settings.environment not in (
+        "development",
+        "test",
+    ) and not demo_login_email_allowed(body.email):
+        raise HTTPException(
+            status_code=403,
+            detail="demo login is limited to demo.local accounts",
+        )
     user = db.query(User).filter(User.email == body.email).first()
     if (
         user is None

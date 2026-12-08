@@ -144,7 +144,11 @@ def get_job(job_id: str, user=Depends(get_current_user), db: Session = Depends(g
 
             run_once(only_job_id=job_id)
         except Exception:
-            logging.getLogger(__name__).debug(
+            # Serverless has no durable worker, so a silent drain failure looks
+            # like a job stuck on "running" in the UI. Log at warning level with
+            # the traceback; the job stays queued and the next poll retries,
+            # bounded by the worker's own attempt counter.
+            logging.getLogger(__name__).warning(
                 "inline reconciliation drain failed for %s", job_id, exc_info=True
             )
         db.expire_all()
