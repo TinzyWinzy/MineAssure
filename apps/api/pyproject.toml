@@ -28,3 +28,10 @@ include = ["app*"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Form"]
+
+# Vercel reads this to find the ASGI callable. The application lives in the
+# ``app`` package, so detection by filename alone is ambiguous on a fresh
+# import. Being explicit keeps the hosted deployment reproducible.
+[tool.vercel]
+entrypoint = "app.main:app"
+

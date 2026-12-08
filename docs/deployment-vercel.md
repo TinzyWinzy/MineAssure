@@ -9,7 +9,7 @@ Status of this document. The configuration and code changes are in the repositor
 | Part | Runs on | Why |
 | --- | --- | --- |
 | Web client | Vercel static build | `apps/web` already builds to `dist` with SPA rewrites. |
-| API | Vercel Functions | `apps/api/api/index.py` exposes the FastAPI `app`; Fluid compute allows 300 seconds, and the 1,000 line benchmark is 11.85 seconds. |
+| API | Vercel Functions | `apps/api/app/main.py` is the ASGI entrypoint, declared as `app.main:app` in `pyproject.toml`. Fluid compute allows 300 seconds and the 1,000 line benchmark is 11.85 seconds. |
 | Database | Neon Postgres | Vercel Postgres was retired and moved to Neon in December 2024. New projects install a Marketplace integration. |
 | Uploaded file bytes | Cloudflare R2 through the existing S3 adapter | The Vercel filesystem is read only except `/tmp`, and `/tmp` is per instance and ephemeral, so `LocalStorage` loses uploads. |
 | Reconciliation worker | No durable worker. Inline drain on job poll, plus an optional cron backstop | Functions have no background process, and Vercel Cron on Hobby is once per day. |
@@ -60,7 +60,9 @@ Expected counts for the seeded state, 4 invoices, 3 with current runs, one appro
 
 ## Step 2, API project on Vercel
 
-New project, import the repository, root directory `apps/api`, framework preset **None**. `apps/api/vercel.json` supplies the rewrite and `maxDuration`.
+New project, import the repository, root directory `apps/api`, and let Vercel detect FastAPI from `pyproject.toml`. The entrypoint is declared there as `app.main:app`, because detection by filename alone is ambiguous when the callable sits inside the `app` package. `apps/api/vercel.json` only pins the `fra1` region.
+
+Do not add a rewrite that sends every path to a Python file. Vercel routes every request to the detected ASGI application under the framework preset, and a file path rewrite is the older pattern that turns every route into a 404.
 
 Environment variables, all set for Production and Preview unless noted.
 
@@ -131,6 +133,7 @@ If step 3 hangs on running, the inline drain failed. Check the API log at warnin
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Every route 500 after deploy | `DATABASE_URL` is the Neon owner role | Use `mineassure_app`, confirm RLS is enabled on `invoices` |
+| Every route 404 | Entrypoint not detected | Confirm `[tool.vercel] entrypoint = "app.main:app"` in `apps/api/pyproject.toml` |
 | `Cross tenant context` or empty lists | Pooled connection string | Use the direct unpooled URL |
 | Uploads vanish or 500 | `STORAGE_BACKEND=local` on serverless | Set `s3` and the R2 variables |
 | Sign in returns 403 | `ALLOW_DEMO_LOGIN` unset, or the email is not `@demo.local` | Set the flag, use the seeded accounts |

@@ -1,16 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "regions": ["fra1"],
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 300
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index.py"
-    }
-  ]
+  "regions": ["fra1"]
 }
