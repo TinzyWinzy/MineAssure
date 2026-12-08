@@ -11,7 +11,7 @@ System: http://127.0.0.1:5173 — all personas use password `demo`.
 | Web on 5173 | HTTP 200 |
 | Worker | Alive; processed a test job and correctly rejected a decided invoice |
 | Demo data | 4 invoices, 3 reconciled; approval recorded on `ACME-2026-041` (34,800); export still open |
-| Dashboard | invoiced 87,200 · supported 34,800 · unverified 47,200 · variance 5,200 · **approved 34,800** |
+| Dashboard | invoiced 47,200 · supported 34,800 · unverified 7,200 · variance 5,200 · **approved 34,800** |
 
 Note: the stack is on migration **0010** with the purge and signing-key changes. Approval for `ACME-2026-041` is already recorded at run version 2. **Do not click Approve again** — it returns "Line already has an immutable decision". The export is still available and is the only live finance action in step 6.
 
