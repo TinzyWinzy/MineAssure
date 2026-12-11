@@ -106,7 +106,7 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request:
 
 ## Free-tier deployment (Koyeb + Cloudflare Pages + Neon)
 
-A Vercel demonstration host is documented in [docs/deployment-vercel.md](deployment-vercel.md). It is prepared and tested locally, and the hosted deployment has not been executed. Vercel Postgres is retired, so that path uses Neon plus R2 and drains reconciliation inline because functions have no durable worker.
+A Vercel demonstration host is documented in [docs/deployment-vercel.md](docs/deployment-vercel.md). A synthetic deployment was executed on that path using the Neon native integration and a private Vercel Blob store, with reconciliation drained inline because functions have no durable worker. The staged import path still persists uploaded bytes in Neon for the current 2 MiB pilot limit, while the Blob adapter behind the storage interface is proven against the connected store and ready for that wiring step.
 
 For a synthetic demo only: free Koyeb instances are not production-grade and have no backups.
 The API runs the job worker in-process because Koyeb's free instance cannot be a Worker Service.

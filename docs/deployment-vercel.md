@@ -2,7 +2,7 @@
 
 Scope. This is a hosting path for the **synthetic demonstration only**. It is not a production deployment, it does not change the release gates in `implementation-status.md`, and it must never be pointed at a real mine, contractor or invoice.
 
-Status of this document. The configuration and code changes are in the repository and covered by tests. The hosted deployment itself has **not been executed** from this workspace because it needs linked Vercel projects with the Neon integration installed and a private Blob store connected. Treat every step below as a checklist to run, not as a reproduced result.
+Status of this document. A synthetic demonstration deployment was executed on 2026-12-11 against projects mineassure-api and mineassure-web in the nexus-agronomics team, with the Neon native integration connected to the API project and a private Blob store named mineassure-private connected in fra1. Production domains are mineassure-api.vercel.app and mineassure-web.vercel.app. Hosted checks passed for health, readiness, demo login, dashboard totals and a browser sign in with no page errors. Deployments were made with the Vercel CLI from the linked directories because the GitHub login connection has not been added on the Vercel account yet, so automatic deploys on push are not active until that one dashboard connection is completed. The steps below remain the checklist that produced this state and the route to reproduce it.
 
 ## What runs where, and why not entirely on Vercel
 
