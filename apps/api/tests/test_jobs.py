@@ -152,3 +152,43 @@ def test_worker_crash_retry_limit_and_changed_input(client, db, pilot):
     db.expire_all()
     assert db.get(JobRun, new_job).status == "failed"
     assert "changed" in json.loads(db.get(JobRun, new_job).result)["message"]
+
+
+def test_cron_drain_accepts_vercel_bearer_and_manual_header(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "cron_secret", "test-cron-secret")
+    monkeypatch.setattr(settings, "environment", "test")
+
+    rejected = client.get("/api/v1/cron/process")
+    assert rejected.status_code == 401, rejected.text
+
+    vercel_form = client.get(
+        "/api/v1/cron/process",
+        headers={"Authorization": "Bearer test-cron-secret"},
+    )
+    assert vercel_form.status_code == 200, vercel_form.text
+    assert vercel_form.json() == {"processed": 0}
+
+    manual_form = client.post(
+        "/api/v1/jobs/process",
+        headers={"X-Cron-Secret": "test-cron-secret"},
+    )
+    assert manual_form.status_code == 200, manual_form.text
+    assert manual_form.json() == {"processed": 0}
+
+    wrong_secret = client.get(
+        "/api/v1/cron/process",
+        headers={"Authorization": "Bearer wrong-secret"},
+    )
+    assert wrong_secret.status_code == 401, wrong_secret.text
+
+
+def test_cron_drain_fails_closed_in_production_without_secret(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "cron_secret", None)
+    monkeypatch.setattr(settings, "environment", "production")
+
+    response = client.get("/api/v1/cron/process")
+    assert response.status_code == 503, response.text

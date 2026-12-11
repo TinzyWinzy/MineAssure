@@ -1,12 +1,13 @@
 """Scoped asynchronous reconciliation with durable input identity."""
 
 import hashlib
+import hmac
 import json
 import logging
 from datetime import UTC
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
@@ -159,14 +160,42 @@ def get_job(job_id: str, user=Depends(get_current_user), db: Session = Depends(g
     return job_out(scoped)
 
 
+def _cron_authorized(authorization: str | None, x_cron_secret: str | None) -> bool:
+    """Accept the Vercel Cron Bearer form and the manual header form.
+
+    Vercel Cron sends the secret as an Authorization Bearer header on a
+    GET request. Operators calling the endpoint by hand use the
+    X-Cron-Secret header. Both forms compare in constant time.
+    """
+    secret = settings.cron_secret or ""
+    if x_cron_secret and hmac.compare_digest(x_cron_secret, secret):
+        return True
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization[len("Bearer ") :].strip()
+        return hmac.compare_digest(token, secret)
+    return False
+
+
 @router.post("/jobs/process")
+@router.get("/cron/process")
 def process_jobs(
     job_id: str | None = None,
-    x_cron_secret: str | None = None,
+    authorization: str | None = Header(default=None),
+    x_cron_secret: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ):
-    """Drain at most one queued job. Intended for Vercel Cron or ops."""
-    if settings.cron_secret and x_cron_secret != settings.cron_secret:
+    """Drain at most one queued job. Intended for Vercel Cron or ops.
+
+    GET exists because Vercel Cron only sends GET. Its path avoids the
+    authenticated GET job route, which owns the process segment for GET
+    polling. Production fails closed when no cron secret is configured,
+    because an open drain endpoint on a public host lets anyone drive
+    the worker.
+    """
+    if not settings.cron_secret:
+        if settings.environment == "production":
+            raise HTTPException(503, "Cron drain is not configured")
+    elif not _cron_authorized(authorization, x_cron_secret):
         raise HTTPException(401, "Invalid cron secret")
     from app.worker import run_once
 

@@ -146,6 +146,66 @@ def test_cross_invoice_evidence_reuse_is_blocked(client, db, pilot):
     )
 
 
+def test_suspected_duplicate_candidate_is_persisted_without_changing_amounts(
+    client, db, pilot
+):
+    from app.models import Case, Finding
+
+    first, _ = pilot["invoice"]("A", hours="10", rate="240", ref="SHIFT-A")
+    pilot["evidence"]("A", hours="10", ref="SHIFT-A")
+    first_run = run_invoice(client, pilot, first)
+    assert first_run.status_code == 200, first_run.text
+
+    second, _ = pilot["invoice"]("B", hours="10", rate="240", ref="SHIFT-B")
+    pilot["evidence"]("B", hours="10", ref="SHIFT-B")
+    response = run_invoice(client, pilot, second)
+    assert response.status_code == 200, response.text
+    run = response.json()
+    assert run["rule_set_version"] == "pilot-1.2"
+    result = run["results"][0]
+    assert Decimal(result["supported_amount"]) == 2400
+    assert Decimal(result["unverified_amount"]) == 0
+    candidates = [
+        finding
+        for finding in result["findings"]
+        if "Suspected duplicate candidate" in finding["message"]
+    ]
+    assert len(candidates) == 1
+    assert candidates[0]["rule_code"] == "R003"
+    assert candidates[0]["quantified_amount"] is None
+    assert first.id in candidates[0]["message"]
+    snapshot_line = run["input_snapshot"]["lines"][0]
+    assert snapshot_line["suspected_duplicate_invoice_id"] == first.id
+    assert snapshot_line["suspected_duplicate_basis"] == "exact_fingerprint"
+    finding = db.get(Finding, candidates[0]["id"])
+    assert (
+        db.query(Case).filter_by(org_id=pilot["org"], finding_id=finding.id).count()
+        == 1
+    )
+
+
+def test_suspected_duplicate_candidate_does_not_cross_site_scope(client, pilot):
+    other_site_invoice, _ = pilot["invoice"](
+        "other-site",
+        hours="10",
+        rate="240",
+        ref="SHIFT-OTHER",
+        at_site=pilot["other_site"],
+    )
+    assert other_site_invoice.site_id == pilot["other_site"]
+
+    current, _ = pilot["invoice"](
+        "current", hours="10", rate="240", ref="SHIFT-CURRENT"
+    )
+    pilot["evidence"]("current", hours="10", ref="SHIFT-CURRENT")
+    response = run_invoice(client, pilot, current)
+    assert response.status_code == 200, response.text
+    messages = [
+        finding["message"] for finding in response.json()["results"][0]["findings"]
+    ]
+    assert not any("Suspected duplicate candidate" in message for message in messages)
+
+
 @pytest.mark.parametrize(
     "role", ["auditor", "partner_readonly", "operations_verifier", "finance_approver"]
 )

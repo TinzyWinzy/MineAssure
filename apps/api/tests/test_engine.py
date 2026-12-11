@@ -7,7 +7,10 @@ import pytest
 
 from app.engine import (
     ContractVersionInput,
+    InvoiceFingerprint,
     InvoiceLineInput,
+    find_suspected_duplicate,
+    normalize_invoice_reference,
     reconcile_line,
     select_contract_version,
 )
@@ -133,6 +136,91 @@ def test_unit_mismatch_between_contract_and_invoice_is_unverified():
     result = reconcile_line(invoice(), cv, Decimal(145), ["wr-1"])
     assert result.supported_amount == 0
     assert result.unverified_amount == result.invoiced_amount
+
+
+def fingerprint(
+    invoice_id="inv-1", contractor_id="ctr-1", reference="INV-2001", **changes
+):
+    return InvoiceFingerprint(
+        invoice_id=invoice_id,
+        contractor_id=contractor_id,
+        supplier_invoice_no=reference,
+        work_code=changes.get("work_code", "EQ-HIRE"),
+        unit=changes.get("unit", "hour"),
+        quantity=Decimal(changes.get("quantity", "160")),
+        unit_price=Decimal(changes.get("unit_price", "250")),
+        service_date=changes.get("service_date", datetime(2026, 10, 10, tzinfo=UTC)),
+    )
+
+
+def test_suspected_duplicate_exact_fingerprint_is_a_candidate_not_an_amount():
+    current = fingerprint(invoice_id="inv-2", reference="INV-2002")
+    priors = [
+        fingerprint(invoice_id="inv-9", reference="INV-2009", quantity="161"),
+        fingerprint(invoice_id="inv-1", reference="INV-2001"),
+    ]
+    match = find_suspected_duplicate(current, priors)
+    assert match is not None
+    assert match.invoice_id == "inv-1"
+    assert match.basis == "exact_fingerprint"
+
+    with_candidate = reconcile_line(
+        invoice(), contract(), Decimal(145), ["wr-1"], suspected_duplicate=match
+    )
+    without_candidate = reconcile_line(invoice(), contract(), Decimal(145), ["wr-1"])
+    assert with_candidate.invoiced_amount == without_candidate.invoiced_amount
+    assert with_candidate.supported_amount == without_candidate.supported_amount
+    assert with_candidate.unverified_amount == without_candidate.unverified_amount
+    assert with_candidate.quantified_variance == without_candidate.quantified_variance
+    candidates = [
+        finding
+        for finding in with_candidate.findings
+        if "Suspected duplicate candidate" in finding["message"]
+    ]
+    assert len(candidates) == 1
+    assert candidates[0]["rule_code"] == "R003"
+    assert candidates[0]["severity"] == "high"
+    assert candidates[0].get("quantified_amount") is None
+
+
+def test_suspected_duplicate_normalised_reference_catches_a_rekeyed_invoice():
+    current = fingerprint(
+        invoice_id="inv-2",
+        reference="inv 0012",
+        quantity="10",
+        unit_price="240",
+        service_date=datetime(2026, 10, 11, tzinfo=UTC),
+    )
+    prior = fingerprint(invoice_id="inv-1", reference="INV-0012")
+    match = find_suspected_duplicate(current, [prior])
+    assert match is not None
+    assert match.basis == "normalised_reference"
+    assert normalize_invoice_reference("INV-0012") == "INV0012"
+    assert normalize_invoice_reference("inv 0012") == "INV0012"
+    assert normalize_invoice_reference("0012") == normalize_invoice_reference("12")
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"contractor_id": "ctr-other"},
+        {"quantity": "159"},
+        {"unit_price": "249"},
+        {"service_date": datetime(2026, 10, 11, tzinfo=UTC)},
+        {"work_code": "OTHER"},
+        {"unit": "tonne"},
+    ],
+)
+def test_suspected_duplicate_requires_a_real_fingerprint_match(changes):
+    current = fingerprint(invoice_id="inv-2", reference="INV-2002")
+    prior = fingerprint(invoice_id="inv-1", reference="INV-2001", **changes)
+    assert find_suspected_duplicate(current, [prior]) is None
+
+
+def test_suspected_duplicate_never_matches_itself():
+    current = fingerprint(invoice_id="inv-1", reference="")
+    prior = fingerprint(invoice_id="inv-1", reference="")
+    assert find_suspected_duplicate(current, [prior]) is None
 
 
 @pytest.mark.parametrize("quantity", ["0", "0.01", "1", "145", "160", "200"])

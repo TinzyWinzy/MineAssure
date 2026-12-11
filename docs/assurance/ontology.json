@@ -175,6 +175,11 @@
       "code": "I16",
       "severity": "blocking",
       "title": "Every high severity finding states a remediation"
+    },
+    {
+      "code": "I17",
+      "severity": "blocking",
+      "title": "A suspected duplicate is a candidate and carries no quantified loss"
     }
   ],
   "nodes": [

@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     s3_endpoint_url: str | None = None
     s3_access_key_id: str | None = None
     s3_secret_access_key: str | None = None
+    # Vercel Blob private store. Vercel injects these when the store is
+    # connected to the project. No defaults, because a missing token must
+    # fail storage operations loudly instead of writing to a wrong store.
+    blob_read_write_token: str | None = None
+    blob_store_id: str | None = None
 
     @model_validator(mode="after")
     def _require_secrets_in_production(self):

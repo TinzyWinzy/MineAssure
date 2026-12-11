@@ -20,6 +20,6 @@ Scenario B: 10 × $240 = $2,400, with no supporting evidence. All $2,400 is unve
 
 ## Invariants
 
-Approved amounts cannot be negative, exceed the invoiced/eligible amount or include an unresolved unverified portion. An evidence quantity cannot be reserved or consumed twice. A newer reconciliation cannot silently change an older snapshot; stale decisions fail. An export repeats the immutable approved decision snapshot, not a live recalculation. Repeated requests must not create additional postings.
+Approved amounts cannot be negative, exceed the invoiced/eligible amount or include an unresolved unverified portion. An evidence quantity cannot be reserved or consumed twice. A newer reconciliation cannot silently change an older snapshot; stale decisions fail. An export repeats the immutable approved decision snapshot, not a live recalculation. Repeated requests must not create additional postings. A suspected duplicate candidate is an investigation trigger under rule R003. It carries no quantified amount, it does not change supported or unverified amounts and it must never be reported as a saving or a proven duplicate payment.
 
 Amounts must round using the documented server policy at the currency boundary; inspect `app/engine.py` and automated tests for the currently executed rounding mode. No customer tolerance, tax or rounding assumption should be inferred from the simple example.

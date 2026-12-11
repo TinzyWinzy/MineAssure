@@ -1,13 +1,17 @@
 """Object storage abstraction.
 
-Pilot implementation: local filesystem. Production should provide an S3-compatible
-implementation behind the same interface. No business code should touch the
-filesystem directly.
+Pilot implementation: local filesystem. Hosted implementations sit behind
+the same interface because serverless filesystems are ephemeral. No business
+code should touch the filesystem directly.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import urllib.error
+import urllib.parse
+import urllib.request
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -115,6 +119,101 @@ class S3Storage(ObjectStorage):
         self._client.delete_object(Bucket=self.bucket, Key=self._key(key))
 
 
+class VercelBlobStorage(ObjectStorage):
+    """Private Vercel Blob store over the Blob REST API.
+
+    The endpoints and headers follow the official SDK source. Uploads go
+    to the Blob API with private access and overwrite allowed, reads go
+    to the store host with the read write token, and deletes post the
+    blob URL to the delete endpoint. The opener is injectable so tests
+    can exercise the request shape without a real store.
+    """
+
+    API_BASE = "https://vercel.com/api/blob"
+
+    def __init__(self, token=None, store_id=None, access="private", opener=None):
+        self.token = token or os.environ.get("BLOB_READ_WRITE_TOKEN")
+        if not self.token:
+            raise RuntimeError(
+                "BLOB_READ_WRITE_TOKEN is required for STORAGE_BACKEND=vercel"
+            )
+        candidate = store_id or os.environ.get("BLOB_STORE_ID") or ""
+        candidate = candidate.removeprefix("store_")
+        if not candidate:
+            parts = self.token.split("_")
+            candidate = parts[3] if len(parts) > 3 else ""
+        if not candidate:
+            raise RuntimeError(
+                "BLOB_STORE_ID is required when the token carries no store id"
+            )
+        self.store_id = candidate
+        self.access = access
+        self._opener = opener or urllib.request.urlopen
+
+    def _key(self, key):
+        return key.replace("\\", "/").lstrip("/")
+
+    def _blob_url(self, key):
+        quoted = urllib.parse.quote(self._key(key), safe="/-_.")
+        return f"https://{self.store_id}.{self.access}.blob.vercel-storage.com/{quoted}"
+
+    def _call(self, request):
+        try:
+            with self._opener(request, timeout=30) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                raise FileNotFoundError(request.full_url) from exc
+            raise RuntimeError(
+                f"Vercel Blob request failed with status {exc.code}"
+            ) from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Vercel Blob request failed: {exc.reason}") from exc
+
+    def _auth_headers(self):
+        return {"Authorization": f"Bearer {self.token}"}
+
+    def put(self, key, data, content_type=None):
+        url = f"{self.API_BASE}/?pathname={urllib.parse.quote(self._key(key), safe='')}"
+        headers = {
+            **self._auth_headers(),
+            "x-vercel-blob-access": self.access,
+            "x-allow-overwrite": "1",
+            "Content-Type": content_type or "application/octet-stream",
+        }
+        if content_type:
+            headers["x-content-type"] = content_type
+        request = urllib.request.Request(
+            url, data=bytes(data), headers=headers, method="PUT"
+        )
+        self._call(request)
+
+    def get(self, key):
+        request = urllib.request.Request(
+            self._blob_url(key), headers=self._auth_headers(), method="GET"
+        )
+        return self._call(request)
+
+    def exists(self, key):
+        query = urllib.parse.urlencode({"url": self._blob_url(key)})
+        request = urllib.request.Request(
+            f"{self.API_BASE}?{query}", headers=self._auth_headers(), method="GET"
+        )
+        try:
+            self._call(request)
+            return True
+        except FileNotFoundError:
+            return False
+
+    def delete(self, key):
+        body = json.dumps({"urls": [self._blob_url(key)]}).encode()
+        headers = {**self._auth_headers(), "Content-Type": "application/json"}
+        request = urllib.request.Request(
+            f"{self.API_BASE}/delete", data=body, headers=headers, method="POST"
+        )
+        self._call(request)
+
+
 def get_storage() -> ObjectStorage:
     settings = None
     try:
@@ -132,6 +231,8 @@ def get_storage() -> ObjectStorage:
         endpoint_url = settings.s3_endpoint_url
         access_key_id = settings.s3_access_key_id
         secret_access_key = settings.s3_secret_access_key
+        blob_token = settings.blob_read_write_token
+        blob_store_id = settings.blob_store_id
     else:
         backend = os.environ.get("STORAGE_BACKEND", "local")
         root = os.environ.get("STORAGE_ROOT", "storage")
@@ -140,8 +241,12 @@ def get_storage() -> ObjectStorage:
         endpoint_url = os.environ.get("S3_ENDPOINT_URL")
         access_key_id = os.environ.get("S3_ACCESS_KEY_ID")
         secret_access_key = os.environ.get("S3_SECRET_ACCESS_KEY")
+        blob_token = os.environ.get("BLOB_READ_WRITE_TOKEN")
+        blob_store_id = os.environ.get("BLOB_STORE_ID")
 
     backend = (backend or "local").lower()
+    if backend in ("vercel", "blob", "vercel-blob"):
+        return VercelBlobStorage(token=blob_token, store_id=blob_store_id)
     if backend == "s3":
         if not bucket:
             raise RuntimeError("S3_BUCKET/s3_bucket is required for STORAGE_BACKEND=s3")

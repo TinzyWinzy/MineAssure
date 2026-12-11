@@ -162,3 +162,31 @@ The API suite was rerun after the row-level security commit, so the 146-test cla
 | `scripts/reset-demo.py --yes` | Emptied 29 tables, preserved `alembic_version`, reseeded the demo. |
 
 - GitHub Actions has not executed since 28 October 2026. Every run created on 8 December failed in about three seconds without running a step, with the annotation that the account is locked due to a billing issue. Hosted CI is therefore not evidence for any December change, and the GHCR publish job is dormant until billing is restored.
+
+## Suspected duplicate candidates and GitHub pattern research (11 December 2026)
+
+- Researched the most popular GitHub skill collections and the product repositories whose mechanisms map to MineAssure. Star counts were read from the GitHub API on 2026-12-11. The ranked adoption and rejection record is `docs/research/github-patterns-10x-blueprint.md` and `docs/ADRs/005-github-patterns-and-suspected-duplicates.md`.
+- Added a suspected duplicate candidate under PRD rule R003. The engine matches an exact contractor fingerprint across work code, unit, quantity, unit price and service date under a different invoice, and it matches a normalised supplier reference for the same contractor and work code. The finding is high severity, states the prior invoice and basis, carries no quantified amount and changes no supported, unverified or variance amount. Persisted runs record the candidate in the line snapshot and use rule set `pilot-1.2`. Matching stays scoped to one organisation, site and contractor.
+- Added assurance invariant I17 so a suspected duplicate candidate with a quantified amount or without remediation fails conformance. Assurance package version is now 0.4.0 and the generated ontology was regenerated from code. Customer tolerance policy and measured false positive rates remain open under FR-04, so no duplicate saving is claimed.
+- Exporting the OpenAPI schema during this change showed the checked in `docs/openapi.json` predates the dispute and unit endpoints. The stale document was not refreshed in this slice. Refreshing it is the first step of the generated TypeScript client follow up in ADR-005.
+
+| Check (11 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pwsh -File scripts/verify-local.ps1` | Exit 0. Ruff check and format clean, Alembic reported no new upgrade operations, mypy on the engine reported no issues, API pytest **182 passed** in 84.09 s with one upstream Starlette/httpx warning, web lint and build passed with 40 modules. |
+| API engine tests within the full suite | 49 tests in `test_engine.py`, including the new suspected duplicate cases. |
+| Assurance conformance suite | **37 passed**. Ruff check and format clean for the package. |
+| New persisted suspected duplicate tests | 2 passed against native PostgreSQL, covering candidate persistence with unchanged amounts and no cross site matching. |
+
+## Vercel hosting fixes for Neon integration and Blob storage (11 December 2026)
+
+- Aligned both dependency manifests by adding boto3 to the pyproject dependency list, because requirements.txt already carried it for the optional S3 backend and a host that reads only one manifest would otherwise miss it.
+- Added a private Vercel Blob storage adapter behind the existing storage interface, using the Blob REST endpoints and private access headers from the official SDK source. Unit tests with a fake transport cover put, get, exists, delete and missing token behaviour without contacting a real store.
+- Fixed the cron drain for Vercel Cron. The endpoint now accepts the Authorization Bearer secret form that Vercel sends, keeps the manual header form, fails closed in production when no secret is configured, and exposes a GET cron path outside the authenticated job polling namespace. A daily cron entry was added to the API vercel.json.
+- Updated the Vercel deployment document to use the Neon Marketplace native integration with the direct unpooled string rebuilt through the mineassure_app role, and a connected private Blob store with STORAGE_BACKEND=vercel. The hosted deployment has still not been executed from this workspace, so hosted behaviour remains unverified until provisioning completes.
+
+| Check (11 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pwsh -File scripts/verify-local.ps1` | Exit 0. **189 passed** in 120.62 s with one upstream warning. Ruff clean, Alembic no drift, engine typing clean, web lint and build passed. |
+| Assurance conformance suite | **37 passed**. |
+| New Blob adapter tests | 5 passed against a fake transport. |
+| New cron drain tests | 2 passed against native PostgreSQL, covering Bearer and manual header acceptance, wrong secret rejection and production fail closed behaviour. |

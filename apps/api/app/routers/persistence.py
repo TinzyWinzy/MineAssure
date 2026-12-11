@@ -18,7 +18,9 @@ from app.crypto_sign import sign_payload
 from app.db import get_db
 from app.engine import (
     ContractVersionInput,
+    InvoiceFingerprint,
     InvoiceLineInput,
+    find_suspected_duplicate,
     reconcile_line,
     select_contract_version,
 )
@@ -125,6 +127,52 @@ def _contract_input(db, cv):
             .order_by(RateLine.id)
         ],
     )
+
+
+def _suspected_duplicate(db, invoice, line):
+    """Scope a duplicate candidate to one tenant, site and contractor.
+
+    The query stays inside the invoice organisation and site because a
+    fingerprint from another tenant or site is not evidence about this
+    invoice. The pure engine function then applies the matching rules.
+    """
+    rows = (
+        db.query(InvoiceLine, Invoice)
+        .join(Invoice, InvoiceLine.invoice_id == Invoice.id)
+        .filter(
+            Invoice.org_id == invoice.org_id,
+            Invoice.site_id == invoice.site_id,
+            Invoice.contractor_id == invoice.contractor_id,
+            Invoice.id != invoice.id,
+            InvoiceLine.work_code == line.work_code,
+        )
+        .order_by(Invoice.id, InvoiceLine.id)
+        .all()
+    )
+    priors = [
+        InvoiceFingerprint(
+            prior_invoice.id,
+            prior_invoice.contractor_id,
+            prior_invoice.supplier_invoice_no,
+            prior_line.work_code,
+            prior_line.unit,
+            prior_line.quantity,
+            prior_line.unit_price,
+            prior_line.service_date,
+        )
+        for prior_line, prior_invoice in rows
+    ]
+    current = InvoiceFingerprint(
+        invoice.id,
+        invoice.contractor_id,
+        invoice.supplier_invoice_no,
+        line.work_code,
+        line.unit,
+        line.quantity,
+        line.unit_price,
+        line.service_date,
+    )
+    return find_suspected_duplicate(current, priors)
 
 
 def _run_out(db, run):
@@ -242,7 +290,7 @@ def reconcile_invoice(body, user, db, *, commit=True):
         idempotency_key=body.idempotency_key,
         status="running",
         version=1,
-        rule_set_version="pilot-1.1",
+        rule_set_version="pilot-1.2",
     )
     db.add(run)
     db.flush()
@@ -300,6 +348,7 @@ def reconcile_invoice(body, user, db, *, commit=True):
             and sum(1 for other in lines if other.work_reference == line.work_reference)
             > 1
         )
+        suspected_duplicate = _suspected_duplicate(db, invoice, line)
         out_of_contract = cv is None and any(v.status == "approved" for v in versions)
         result = reconcile_line(
             InvoiceLineInput(
@@ -317,6 +366,7 @@ def reconcile_invoice(body, user, db, *, commit=True):
             duplicate_invoice=False,
             duplicate_work_ref=conflict or duplicate_line,
             service_out_of_contract=out_of_contract,
+            suspected_duplicate=suspected_duplicate,
         )
         if ambiguous:
             result.findings.append(
@@ -403,6 +453,12 @@ def reconcile_invoice(body, user, db, *, commit=True):
                 "allocated_quantity": str(qty),
                 "allocation_conflict": conflict,
                 "duplicate_line": duplicate_line,
+                "suspected_duplicate_invoice_id": (
+                    suspected_duplicate.invoice_id if suspected_duplicate else None
+                ),
+                "suspected_duplicate_basis": (
+                    suspected_duplicate.basis if suspected_duplicate else None
+                ),
             }
         )
     snapshot = {

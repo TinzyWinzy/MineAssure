@@ -729,6 +729,49 @@ def test_i16_high_severity_requires_remediation() -> None:
     assert "I16" in codes(graph)
 
 
+def test_i17_suspected_duplicate_candidate_carries_no_quantified_loss() -> None:
+    graph = baseline()
+    graph.add(
+        Finding(
+            "find-suspected",
+            "lr-1",
+            "R003",
+            Severity.HIGH,
+            "Suspected duplicate candidate matches invoice inv-1",
+            None,
+            "AP to compare both invoices and the attested work before payment",
+        )
+    )
+    assert "I17" not in codes(graph)
+
+    graph.add(
+        Finding(
+            "find-suspected-amount",
+            "lr-1",
+            "R003",
+            Severity.HIGH,
+            "Suspected duplicate candidate matches invoice inv-2",
+            _money("40000"),
+            "AP to compare both invoices and the attested work before payment",
+        )
+    )
+    assert "I17" in codes(graph)
+
+
+def test_i17_suspected_duplicate_candidate_requires_remediation() -> None:
+    graph = baseline()
+    graph.add(
+        Finding(
+            "find-suspected-low",
+            "lr-1",
+            "R003",
+            Severity.LOW,
+            "suspected duplicate candidate matches invoice inv-1",
+        )
+    )
+    assert "I17" in codes(graph)
+
+
 def test_validation_snapshot_round_trip() -> None:
     graph = baseline()
     _validated_finding(graph)

@@ -1,6 +1,6 @@
 # Assurance conformance specification
 
-Version 0.3.0. Status draft. This document defines what it means for an implementation to conform to the MineAssure assurance method. It is the basis of a certification program, not a legal agreement.
+Version 0.4.0. Status draft. This document defines what it means for an implementation to conform to the MineAssure assurance method. It is the basis of a certification program, not a legal agreement.
 
 ## Principle
 
@@ -11,9 +11,9 @@ Conformance is behavioral, not architectural. An implementation may use any lang
 | Level | Name | Required invariants | Meaning |
 | --- | --- | --- | --- |
 | 1 | Core assurance | I1, I2, I3, I4, I11, I12 | Entitlement, evidence conservation and support bounds are correct. |
-| 2 | Authority | I5, I6, I9, I10, I15, I16 | Decisions stay inside delegation, independence, validation and audit rules. |
+| 2 | Authority | I5, I6, I9, I10, I15, I16, I17 | Decisions stay inside delegation, independence, validation and audit rules. A suspected duplicate stays a candidate with no quantified amount. |
 | 3 | Decision integrity | I7, I8, I13, I14 | Decisions are current, exports are immutable, reversals are bounded and verification is time bounded. |
-| 4 | Full method | I1 to I16 | All levels together. |
+| 4 | Full method | I1 to I17 | All levels together. |
 
 An implementation claims a level only when it passes every invariant in that level and all lower levels.
 
@@ -29,6 +29,7 @@ An implementation claims a level only when it passes every invariant in that lev
 8. Append only audit. Every approval and export has at least one audit event with an after hash.
 9. Non accusatory findings. A finding classifies a fact and never names a person as fraudulent.
 10. Portable snapshots. The implementation can export a graph that the reference verifier can read.
+11. Candidate findings. A suspected duplicate is flagged for investigation and carries no quantified amount until independent validation supports one.
 
 ## The reference harness
 

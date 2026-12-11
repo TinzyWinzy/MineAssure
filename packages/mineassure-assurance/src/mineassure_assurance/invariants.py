@@ -934,6 +934,27 @@ class FindingRemediation(BaseInvariant):
                 )
 
 
+class SuspectedDuplicateCandidate(BaseInvariant):
+    code = "I17"
+    title = "A suspected duplicate is a candidate and carries no quantified loss"
+
+    def check(self, graph: AssuranceGraph, index: Index) -> Iterable[Violation]:
+        for finding in graph.all(Finding):
+            if "suspected duplicate candidate" not in finding.classification.lower():
+                continue
+            if finding.amount is not None:
+                yield self.violation(
+                    "a suspected duplicate candidate carries a quantified amount",
+                    finding.id,
+                    amount=finding.amount,
+                )
+            if not (finding.remediation or "").strip():
+                yield self.violation(
+                    "a suspected duplicate candidate has no remediation",
+                    finding.id,
+                )
+
+
 DEFAULT_INVARIANTS: tuple[Invariant, ...] = (
     RateUniqueness(),
     EvidenceConservation(),
@@ -951,4 +972,5 @@ DEFAULT_INVARIANTS: tuple[Invariant, ...] = (
     ReversalBound(),
     ValidationLadder(),
     FindingRemediation(),
+    SuspectedDuplicateCandidate(),
 )

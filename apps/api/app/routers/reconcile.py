@@ -9,6 +9,7 @@ from app.auth import dev_login_enabled, get_current_user
 from app.engine import (
     ContractVersionInput,
     InvoiceLineInput,
+    SuspectedDuplicate,
     reconcile_line,
 )
 from app.routers.domain import Money, Quantity, StrictModel
@@ -47,6 +48,12 @@ class InvoiceLineIn(StrictModel):
     work_reference: str | None = None
 
 
+class SuspectedDuplicateIn(StrictModel):
+    invoice_id: str
+    supplier_invoice_no: str = ""
+    basis: str = "exact_fingerprint"
+
+
 class ReconcileLineRequest(StrictModel):
     invoice_line: InvoiceLineIn
     contract_version: ContractVersionIn | None = None
@@ -55,6 +62,7 @@ class ReconcileLineRequest(StrictModel):
     duplicate_invoice: bool = False
     duplicate_work_ref: bool = False
     service_out_of_contract: bool = False
+    suspected_duplicate: SuspectedDuplicateIn | None = None
 
 
 class FindingOut(StrictModel):
@@ -101,6 +109,13 @@ def reconcile_line_endpoint(body: ReconcileLineRequest, user=Depends(get_current
     if cv is not None:
         for rl in cv.rate_lines:
             rl["rate"] = str(rl["rate"])
+    suspected = None
+    if body.suspected_duplicate is not None:
+        suspected = SuspectedDuplicate(
+            invoice_id=body.suspected_duplicate.invoice_id,
+            supplier_invoice_no=body.suspected_duplicate.supplier_invoice_no,
+            basis=body.suspected_duplicate.basis,
+        )
     res = reconcile_line(
         inv,
         cv,
@@ -109,6 +124,7 @@ def reconcile_line_endpoint(body: ReconcileLineRequest, user=Depends(get_current
         body.duplicate_invoice,
         body.duplicate_work_ref,
         body.service_out_of_contract,
+        suspected,
     )
     return ReconcileLineResponse(
         invoice_line_id=res.invoice_line_id,

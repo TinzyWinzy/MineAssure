@@ -41,6 +41,92 @@ class WorkEvidence:
     verified: bool = True
 
 
+@dataclass(frozen=True)
+class InvoiceFingerprint:
+    invoice_id: str
+    contractor_id: str
+    supplier_invoice_no: str
+    work_code: str | None
+    unit: str
+    quantity: Decimal
+    unit_price: Decimal
+    service_date: object | None = None
+
+
+@dataclass(frozen=True)
+class SuspectedDuplicate:
+    invoice_id: str
+    supplier_invoice_no: str
+    basis: str
+
+
+def normalize_invoice_reference(value: str | None) -> str:
+    """Reduce a supplier reference to comparable alphanumerics.
+
+    Rekeyed duplicates often differ only in case, separators or leading
+    zeroes, for example INV-0012, inv 0012 and INV0012. Exact reference
+    rejection at invoice creation cannot see those variants.
+    """
+    if not value:
+        return ""
+    compact = "".join(char for char in value.upper() if char.isalnum())
+    if not compact:
+        return ""
+    stripped = compact.lstrip("0")
+    return stripped or "0"
+
+
+def _fingerprint_date(value: object | None) -> str | None:
+    if value is None:
+        return None
+    return str(value)[:10] or None
+
+
+def find_suspected_duplicate(
+    current: InvoiceFingerprint, priors: list[InvoiceFingerprint]
+) -> SuspectedDuplicate | None:
+    """Find a deterministic duplicate candidate under PRD rule R003.
+
+    A match is an exact line fingerprint for the same contractor on the
+    same service date, or the same normalised supplier reference for the
+    same contractor and work code under a different invoice. The result
+    is a candidate for investigation. It is not proof of duplication and
+    it changes no amount in reconcile_line.
+    """
+    current_reference = normalize_invoice_reference(current.supplier_invoice_no)
+    for prior in sorted(priors, key=lambda item: item.invoice_id):
+        if prior.invoice_id == current.invoice_id:
+            continue
+        if prior.contractor_id != current.contractor_id:
+            continue
+        exact_fingerprint = (
+            current.work_code is not None
+            and prior.work_code == current.work_code
+            and prior.unit == current.unit
+            and prior.quantity == current.quantity
+            and prior.unit_price == current.unit_price
+            and _fingerprint_date(prior.service_date) is not None
+            and _fingerprint_date(prior.service_date)
+            == _fingerprint_date(current.service_date)
+        )
+        reference_match = (
+            current.work_code is not None
+            and prior.work_code == current.work_code
+            and current_reference != ""
+            and normalize_invoice_reference(prior.supplier_invoice_no)
+            == current_reference
+        )
+        if exact_fingerprint:
+            return SuspectedDuplicate(
+                prior.invoice_id, prior.supplier_invoice_no, "exact_fingerprint"
+            )
+        if reference_match:
+            return SuspectedDuplicate(
+                prior.invoice_id, prior.supplier_invoice_no, "normalised_reference"
+            )
+    return None
+
+
 @dataclass
 class LineReconciliation:
     invoice_line_id: str
@@ -93,6 +179,7 @@ def reconcile_line(
     duplicate_invoice: bool = False,
     duplicate_work_ref: bool = False,
     service_out_of_contract: bool = False,
+    suspected_duplicate: SuspectedDuplicate | None = None,
 ) -> LineReconciliation:
     if any(
         not x.is_finite() or x < ZERO
@@ -175,6 +262,23 @@ def reconcile_line(
                 "rule_code": "R003",
                 "severity": "high",
                 "message": "Same work reference billed by another invoice.",
+            }
+        )
+    if suspected_duplicate is not None:
+        # PRD R003 says flag the candidate and do not auto reject. A
+        # fingerprint match carries no quantified amount because a
+        # candidate is not a proven duplicate and must never be summed
+        # as a saving or a loss.
+        findings.append(
+            {
+                "rule_code": "R003",
+                "severity": "high",
+                "message": (
+                    "Suspected duplicate candidate matches invoice "
+                    f"{suspected_duplicate.invoice_id} by "
+                    f"{suspected_duplicate.basis}. Candidate only and AP "
+                    "investigation is required before payment."
+                ),
             }
         )
 
