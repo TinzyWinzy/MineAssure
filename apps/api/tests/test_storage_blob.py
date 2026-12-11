@@ -54,9 +54,11 @@ def test_put_uses_private_blob_api_with_overwrite():
     headers = headers_of(request)
     assert request.get_method() == "PUT"
     assert request.full_url == (
-        "https://vercel.com/api/blob/?pathname=org-1%2Finvoice.csv"
+        "https://vercel.com/api/blob/?pathname=org-1/invoice.csv"
     )
     assert headers["authorization"] == f"Bearer {TOKEN}"
+    assert headers["x-api-version"] == "13"
+    assert headers["x-vercel-blob-store-id"] == "storeABC123"
     assert headers["x-vercel-blob-access"] == "private"
     assert headers["x-allow-overwrite"] == "1"
     assert headers["x-content-type"] == "text/csv"

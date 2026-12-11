@@ -68,7 +68,7 @@ Environment variables, all set for Production and Preview unless noted.
 
 | Variable | Value |
 | --- | --- |
-| `DATABASE_URL` | `postgresql+psycopg://mineassure_app:APP_PASSWORD@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require` built from the integration `DATABASE_URL_UNPOOLED` host so the app role and direct connection both hold. Leave the integration variables untouched for migrations and operations. |
+| `APP_DATABASE_URL` | `postgresql+psycopg://mineassure_app:APP_PASSWORD@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require` built from the integration `DATABASE_URL_UNPOOLED` host so the app role and direct connection both hold. The config prefers this variable over `DATABASE_URL`, so the integration pooled variable stays untouched for migrations and operations. Set it for production. Preview deployments need their own branch role before this variable is set there. |
 | `SECRET_KEY` | long random string |
 | `SIGNING_KEY_SECRET` | different long random string, required to differ from `SECRET_KEY` |
 | `ENVIRONMENT` | `production` |
@@ -131,7 +131,7 @@ If step 3 hangs on running, the inline drain failed. Check the API log at warnin
 | --- | --- | --- |
 | Every route 500 after deploy | `DATABASE_URL` is the Neon owner role | Use `mineassure_app`, confirm RLS is enabled on `invoices` |
 | Every route 404 | Entrypoint not detected | Confirm `[tool.vercel] entrypoint = "app.main:app"` in `apps/api/pyproject.toml` |
-| `Cross tenant context` or empty lists | Pooled integration `DATABASE_URL` used by the app | Rebuild `DATABASE_URL` from `DATABASE_URL_UNPOOLED` with the `mineassure_app` role |
+| `Cross tenant context` or empty lists | Pooled integration `DATABASE_URL` used by the app | Set `APP_DATABASE_URL` from `DATABASE_URL_UNPOOLED` with the `mineassure_app` role |
 | Uploads vanish or 500 | `STORAGE_BACKEND` unset or local on serverless, or Blob store not connected | Set `vercel`, connect the private store and confirm the token variables exist in the deployment environment |
 | Cron drain returns 401 | Vercel Cron Bearer secret does not match `CRON_SECRET` | Set one long random `CRON_SECRET` on the API project. Production returns 503 when the variable is absent |
 | Sign in returns 403 | `ALLOW_DEMO_LOGIN` unset, or the email is not `@demo.local` | Set the flag, use the seeded accounts |

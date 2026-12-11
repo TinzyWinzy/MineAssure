@@ -7,6 +7,12 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://mineassure:mineassure@localhost:5432/mineassure"
     )
+    # Hosted override for the direct application role connection. The
+    # Vercel Neon integration owns DATABASE_URL (pooled) and supplies
+    # DATABASE_URL_UNPOOLED (direct). Setting this variable lets the app
+    # use the direct mineassure_app connection without fighting the
+    # integration managed variable.
+    app_database_url: str | None = None
     secret_key: str = "change-me"
     signing_key_secret: str | None = None
     environment: str = "development"
@@ -35,6 +41,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _require_secrets_in_production(self):
+        if self.app_database_url:
+            self.database_url = self.app_database_url
         if self.environment == "production":
             if self.secret_key == "change-me":
                 raise ValueError("secret_key must be set in production")

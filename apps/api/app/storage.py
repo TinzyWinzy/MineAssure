@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -173,10 +174,26 @@ class VercelBlobStorage(ObjectStorage):
     def _auth_headers(self):
         return {"Authorization": f"Bearer {self.token}"}
 
-    def put(self, key, data, content_type=None):
-        url = f"{self.API_BASE}/?pathname={urllib.parse.quote(self._key(key), safe='')}"
-        headers = {
+    def _api_headers(self):
+        # The Blob API expects the same identifying headers the SDK sends
+        # on every API call. Omitting them returns a generic 400.
+        return {
             **self._auth_headers(),
+            "x-api-version": "13",
+            "x-vercel-blob-store-id": self.store_id,
+            "x-api-blob-request-id": (
+                f"{self.store_id}:{int(time.time() * 1000)}:probe"
+            ),
+            "x-api-blob-request-attempt": "0",
+        }
+
+    def put(self, key, data, content_type=None):
+        url = (
+            f"{self.API_BASE}/?pathname="
+            f"{urllib.parse.quote(self._key(key), safe='/-_.')}"
+        )
+        headers = {
+            **self._api_headers(),
             "x-vercel-blob-access": self.access,
             "x-allow-overwrite": "1",
             "Content-Type": content_type or "application/octet-stream",
@@ -197,7 +214,7 @@ class VercelBlobStorage(ObjectStorage):
     def exists(self, key):
         query = urllib.parse.urlencode({"url": self._blob_url(key)})
         request = urllib.request.Request(
-            f"{self.API_BASE}?{query}", headers=self._auth_headers(), method="GET"
+            f"{self.API_BASE}?{query}", headers=self._api_headers(), method="GET"
         )
         try:
             self._call(request)
@@ -207,7 +224,7 @@ class VercelBlobStorage(ObjectStorage):
 
     def delete(self, key):
         body = json.dumps({"urls": [self._blob_url(key)]}).encode()
-        headers = {**self._auth_headers(), "Content-Type": "application/json"}
+        headers = {**self._api_headers(), "Content-Type": "application/json"}
         request = urllib.request.Request(
             f"{self.API_BASE}/delete", data=body, headers=headers, method="POST"
         )
