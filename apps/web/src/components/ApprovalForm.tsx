@@ -1,4 +1,4 @@
-import { api } from '../api'
+import { apiOp } from '../api'
 import type { Row } from '../api'
 import {
   canonicalMessage,
@@ -20,7 +20,7 @@ export function ApprovalForm(p: Props & { run: Row; result: Row }) {
         const fields = {
           run_id: p.run.id,
           invoice_line_id: p.result.invoice_line_id,
-          decision: 'approved',
+          decision: 'approved' as const,
           amount: String(f.get('amount')),
           reason: String(f.get('reason')),
           run_version: p.run.version || 1,
@@ -48,7 +48,7 @@ export function ApprovalForm(p: Props & { run: Row; result: Row }) {
             signature = undefined
             spki = undefined
           }
-          await api('/approvals', p.token, {
+          await apiOp('/approvals', 'post', p.token, {
             ...fields,
             client_signature: signature,
             client_public_key_spki: spki,

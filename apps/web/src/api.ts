@@ -1,11 +1,38 @@
 // Versioned API wire values; monetary business calculations remain on the server.
+import type { paths } from './generated/api'
+
 export type Row = Record<string, any>
+export type ApiPath = keyof paths
+export type ApiMethod = 'get' | 'post' | 'put' | 'delete'
+
+type JsonContent<T> = T extends { content: { 'application/json': infer R } } ? R : unknown
+type Success<R> = R extends { 200: infer A }
+  ? JsonContent<A>
+  : R extends { 201: infer B }
+    ? JsonContent<B>
+    : unknown
+type Operation<P extends ApiPath, M extends ApiMethod> =
+  paths[P] extends Record<M, infer O> ? O : never
+
+/** Typed response for one generated operation. */
+export type ApiResponse<P extends ApiPath, M extends ApiMethod> =
+  Operation<P, M> extends { responses: infer R } ? Success<R> : unknown
+
+/** Typed request body for one generated operation. */
+export type ApiBody<P extends ApiPath, M extends ApiMethod> =
+  Operation<P, M> extends { requestBody?: { content: { 'application/json': infer B } } } ? B : never
+
+type StripPrefix<T> = T extends `/api/v1${infer S}` ? S : never
+type ShortPath = StripPrefix<ApiPath>
+type FullPath<S extends ShortPath> = Extract<ApiPath, `/api/v1${S}`>
+
 export const base = import.meta.env.VITE_API_URL || '/api/v1'
-export async function api(
+
+async function request(
   path: string,
   token: string,
   body?: unknown,
-  method?: 'PUT' | 'DELETE' | 'POST'
+  method?: 'GET' | 'PUT' | 'DELETE' | 'POST'
 ): Promise<any> {
   const response = await fetch(`${base}${path}`, {
     method: method || (body !== undefined ? 'POST' : 'GET'),
@@ -28,6 +55,31 @@ export async function api(
   }
   return data
 }
+
+export async function api(
+  path: string,
+  token: string,
+  body?: unknown,
+  method?: 'PUT' | 'DELETE' | 'POST'
+): Promise<any> {
+  return request(path, token, body, method)
+}
+
+/**
+ * Typed variant for fixed paths. The path is the short form used by the
+ * screens, and the response and body types come from the generated schema,
+ * so a backend contract change fails the TypeScript build instead of a
+ * runtime request. Parameterised paths still use `api`.
+ */
+export async function apiOp<S extends ShortPath, M extends ApiMethod>(
+  path: S,
+  method: M,
+  token: string,
+  body?: ApiBody<FullPath<S>, M>
+): Promise<ApiResponse<FullPath<S>, M>> {
+  return request(path, token, body, method.toUpperCase() as Uppercase<M>)
+}
+
 export async function download(path: string, token: string, filename: string) {
   const response = await fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}` } })
   if (!response.ok) {
