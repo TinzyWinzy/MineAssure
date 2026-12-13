@@ -1,0 +1,86 @@
+{
+  "amount_violations": [],
+  "duplicate_candidates": {
+    "expected": 9,
+    "false_negative": 0,
+    "false_positive": 0,
+    "found": 9,
+    "true_positive": 9
+  },
+  "exact_match": 88,
+  "invariant_violations": [],
+  "outcome_mismatches": [],
+  "outcomes": {
+    "accuracy": 1.0,
+    "checked": 88,
+    "correct": 88
+  },
+  "passing": true,
+  "rule_mismatches": [],
+  "rules": {
+    "R001": {
+      "expected": 16,
+      "false_negative": 0,
+      "false_positive": 0,
+      "found": 16,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positive": 16
+    },
+    "R002": {
+      "expected": 13,
+      "false_negative": 0,
+      "false_positive": 0,
+      "found": 13,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positive": 13
+    },
+    "R003": {
+      "expected": 18,
+      "false_negative": 0,
+      "false_positive": 0,
+      "found": 18,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positive": 18
+    },
+    "R004": {
+      "expected": 6,
+      "false_negative": 0,
+      "false_positive": 0,
+      "found": 6,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positive": 6
+    },
+    "R006": {
+      "expected": 15,
+      "false_negative": 0,
+      "false_positive": 0,
+      "found": 15,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positive": 15
+    },
+    "R007": {
+      "expected": 9,
+      "false_negative": 0,
+      "false_positive": 0,
+      "found": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positive": 9
+    },
+    "R008": {
+      "expected": 6,
+      "false_negative": 0,
+      "false_positive": 0,
+      "found": 6,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positive": 6
+    }
+  },
+  "scenario_count": 88
+}

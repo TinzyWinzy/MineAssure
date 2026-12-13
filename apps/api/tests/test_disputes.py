@@ -1,7 +1,9 @@
 """Contractor dispute register, authority and state machine tests."""
 
+import hashlib
 import json
 
+from app.attestation import canonical_payload
 from app.models import AuditEvent, Dispute
 
 
@@ -158,13 +160,17 @@ def test_bundle_is_complete_and_deterministic(client, db, pilot):
     assert first.status_code == 200, first.text
     body = json.loads(first.text)
     assert body["content_hash"] == first.headers["X-Bundle-SHA256"]
+    claimed = body.pop("content_hash")
+    assert body["bundle_version"] == "1.1"
+    assert body["content_hash_alg"] == "sha256-jcs"
+    assert hashlib.sha256(canonical_payload(body).encode()).hexdigest() == claimed
     assert body["dispute"]["id"] == created["id"]
     assert body["invoice_line"]["id"] == line.id
     assert body["work_records"]
     assert body["reconciliation_runs"]
     assert {"dispute.opened"} <= {event["action"] for event in body["audit_events"]}
     second = client.get(f"/api/v1/disputes/{created['id']}/bundle", headers=headers)
-    assert json.loads(second.text)["content_hash"] == body["content_hash"]
+    assert json.loads(second.text)["content_hash"] == claimed
 
 
 def test_bundle_is_denied_for_an_outsider(client, db, pilot):

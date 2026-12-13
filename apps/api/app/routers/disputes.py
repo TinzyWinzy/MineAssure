@@ -15,8 +15,10 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import Field
 from sqlalchemy.orm import Session
 
+from app.attestation import canonical_payload
 from app.auth import get_current_user
 from app.db import get_db
+from app.http_digest import digest_fields
 from app.models import (
     Approval,
     AuditEvent,
@@ -334,7 +336,8 @@ def dispute_bundle(
         .all()
     )
     payload = {
-        "bundle_version": "1.0",
+        "bundle_version": "1.1",
+        "content_hash_alg": "sha256-jcs",
         "dispute": _out(dispute_row, line, invoice),
         "invoice": _record(invoice) if invoice else None,
         "invoice_line": _record(line) if line else None,
@@ -347,16 +350,18 @@ def dispute_bundle(
         "reversals": [_record(row) for row in reversals],
         "audit_events": [_record(row) for row in events],
     }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    canonical = canonical_payload(payload)
     digest = hashlib.sha256(canonical.encode()).hexdigest()
     payload["content_hash"] = digest
+    body = json.dumps(payload, indent=2, sort_keys=True, default=str)
     return Response(
-        json.dumps(payload, indent=2, sort_keys=True, default=str),
+        body,
         media_type="application/json",
         headers={
             "Content-Disposition": (
                 f'attachment; filename="mineassure-dispute-{dispute_row.id}.json"'
             ),
             "X-Bundle-SHA256": digest,
+            **digest_fields(body),
         },
     )

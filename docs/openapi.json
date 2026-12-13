@@ -199,6 +199,11 @@
             "title": "Title",
             "type": "string"
           },
+          "unit": {
+            "default": "hour",
+            "title": "Unit",
+            "type": "string"
+          },
           "work_code": {
             "default": "EQ-HIRE",
             "maxLength": 200,
@@ -417,6 +422,115 @@
           "access_token"
         ],
         "title": "DevLoginResponse",
+        "type": "object"
+      },
+      "DisputeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "counterparty": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Counterparty",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "grounds": {
+            "maxLength": 4000,
+            "minLength": 3,
+            "title": "Grounds",
+            "type": "string"
+          },
+          "invoice_line_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Invoice Line Id",
+            "type": "string"
+          },
+          "org_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Org Id",
+            "type": "string"
+          },
+          "site_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Site Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "site_id",
+          "invoice_line_id",
+          "counterparty",
+          "grounds",
+          "amount"
+        ],
+        "title": "DisputeIn",
+        "type": "object"
+      },
+      "DisputeTransitionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "status": {
+            "enum": [
+              "evidence_requested",
+              "under_review",
+              "escalated",
+              "resolved",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "expected_revision"
+        ],
+        "title": "DisputeTransitionIn",
         "type": "object"
       },
       "EvidenceIn": {
@@ -919,6 +1033,16 @@
             "title": "Service Out Of Contract",
             "type": "boolean"
           },
+          "suspected_duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuspectedDuplicateIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "verified_qty": {
             "anyOf": [
               {
@@ -1042,6 +1166,68 @@
         "title": "RegisterKeyIn",
         "type": "object"
       },
+      "ReversalDecisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approved",
+              "rejected"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "reason"
+        ],
+        "title": "ReversalDecisionIn",
+        "type": "object"
+      },
+      "ReversalIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "approval_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_id",
+          "amount",
+          "reason"
+        ],
+        "title": "ReversalIn",
+        "type": "object"
+      },
       "SiteIn": {
         "additionalProperties": false,
         "properties": {
@@ -1063,6 +1249,30 @@
           "name"
         ],
         "title": "SiteIn",
+        "type": "object"
+      },
+      "SuspectedDuplicateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "default": "exact_fingerprint",
+            "title": "Basis",
+            "type": "string"
+          },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "supplier_invoice_no": {
+            "default": "",
+            "title": "Supplier Invoice No",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id"
+        ],
+        "title": "SuspectedDuplicateIn",
         "type": "object"
       },
       "UserIn": {
@@ -1228,6 +1438,11 @@
               }
             ],
             "title": "Rate"
+          },
+          "unit": {
+            "default": "hour",
+            "title": "Unit",
+            "type": "string"
           },
           "work_code": {
             "default": "EQ-HIRE",
@@ -1657,6 +1872,294 @@
         "summary": "Audit History",
         "tags": [
           "assurance"
+        ]
+      }
+    },
+    "/api/v1/audit/checkpoint": {
+      "get": {
+        "description": "Unsigned statement of the current (or historical) audit root.",
+        "operationId": "read_checkpoint_api_v1_audit_checkpoint_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tree_size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tree Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Checkpoint",
+        "tags": [
+          "audit-log"
+        ]
+      },
+      "post": {
+        "description": "Sign the current audit root and append it as an audit event.\n\nThe checkpoint event is appended after the tree is measured, so its\n``tree_size`` is the prefix that existed before it. The next\ncheckpoint includes it, which chains checkpoints together.",
+        "operationId": "sign_checkpoint_api_v1_audit_checkpoint_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sign Checkpoint",
+        "tags": [
+          "audit-log"
+        ]
+      }
+    },
+    "/api/v1/audit/consistency-proof": {
+      "get": {
+        "description": "Prove the tree at first_size is a prefix of the tree at second_size.",
+        "operationId": "consistency_evidence_api_v1_audit_consistency_proof_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first_size",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "First Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "second_size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 2,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Second Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Consistency Evidence",
+        "tags": [
+          "audit-log"
+        ]
+      }
+    },
+    "/api/v1/audit/inclusion-proof": {
+      "get": {
+        "description": "Prove one audit event is a leaf of the tree with the given root.",
+        "operationId": "inclusion_proof_api_v1_audit_inclusion_proof_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tree_size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tree Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Inclusion Proof",
+        "tags": [
+          "audit-log"
         ]
       }
     },
@@ -2644,6 +3147,86 @@
         ]
       }
     },
+    "/api/v1/cron/process": {
+      "get": {
+        "description": "Drain at most one queued job. Intended for Vercel Cron or ops.\n\nGET exists because Vercel Cron only sends GET. Its path avoids the\nauthenticated GET job route, which owns the process segment for GET\npolling. Production fails closed when no cron secret is configured,\nbecause an open drain endpoint on a public host lets anyone drive\nthe worker.",
+        "operationId": "process_jobs_api_v1_cron_process_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "job_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-cron-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Cron-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Process Jobs",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/dashboard": {
       "get": {
         "operationId": "dashboard_api_v1_dashboard_get",
@@ -2695,6 +3278,248 @@
         "summary": "Dashboard",
         "tags": [
           "assurance"
+        ]
+      }
+    },
+    "/api/v1/disputes": {
+      "get": {
+        "operationId": "disputes_api_v1_disputes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Disputes",
+        "tags": [
+          "disputes"
+        ]
+      },
+      "post": {
+        "operationId": "create_dispute_api_v1_disputes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Dispute",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/api/v1/disputes/{dispute_id}": {
+      "get": {
+        "operationId": "dispute_api_v1_disputes__dispute_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dispute",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/api/v1/disputes/{dispute_id}/bundle": {
+      "get": {
+        "description": "A deterministic, hashed evidence pack for one dispute.\n\nIt carries the dispute, the invoice line, the contract pricing used, the\nattested evidence, the assessment, approvals, reversals and the audit\ntrail. The hash covers the bundle before the hash field is added.",
+        "operationId": "dispute_bundle_api_v1_disputes__dispute_id__bundle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dispute Bundle",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/api/v1/disputes/{dispute_id}/transition": {
+      "post": {
+        "operationId": "transition_dispute_api_v1_disputes__dispute_id__transition_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeTransitionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Transition Dispute",
+        "tags": [
+          "disputes"
         ]
       }
     },
@@ -4062,6 +4887,86 @@
         ]
       }
     },
+    "/api/v1/jobs/process": {
+      "post": {
+        "description": "Drain at most one queued job. Intended for Vercel Cron or ops.\n\nGET exists because Vercel Cron only sends GET. Its path avoids the\nauthenticated GET job route, which owns the process segment for GET\npolling. Production fails closed when no cron secret is configured,\nbecause an open drain endpoint on a public host lets anyone drive\nthe worker.",
+        "operationId": "process_jobs_api_v1_jobs_process_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "job_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-cron-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Cron-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Process Jobs",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/jobs/reconciliation": {
       "post": {
         "operationId": "enqueue_reconciliation_api_v1_jobs_reconciliation_post",
@@ -4542,6 +5447,157 @@
         ]
       }
     },
+    "/api/v1/reversals": {
+      "get": {
+        "operationId": "reversals_api_v1_reversals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reversals",
+        "tags": [
+          "assurance"
+        ]
+      },
+      "post": {
+        "operationId": "request_reversal_api_v1_reversals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Reversal",
+        "tags": [
+          "assurance"
+        ]
+      }
+    },
+    "/api/v1/reversals/{reversal_id}/decide": {
+      "post": {
+        "operationId": "decide_reversal_api_v1_reversals__reversal_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reversal_id",
+            "required": true,
+            "schema": {
+              "title": "Reversal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversalDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Reversal",
+        "tags": [
+          "assurance"
+        ]
+      }
+    },
     "/api/v1/signing/keys": {
       "post": {
         "operationId": "register_key_api_v1_signing_keys_post",
@@ -4581,6 +5637,47 @@
           }
         ],
         "summary": "Register Key",
+        "tags": [
+          "signing"
+        ]
+      }
+    },
+    "/api/v1/signing/keys/{user_id}/jwks": {
+      "get": {
+        "description": "Publish a user's active P-256 public keys as a JWK Set (RFC 7517).\n\nA verifier of a signed checkpoint needs the signer's public key and\nnothing else. Each key carries the RFC 7638 thumbprint as ``kid`` so\nthe JWS header and this set can be matched without a shared\nregistry.",
+        "operationId": "user_jwks_api_v1_signing_keys__user_id__jwks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "User Jwks",
         "tags": [
           "signing"
         ]

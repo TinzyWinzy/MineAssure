@@ -62,3 +62,28 @@ Row level tenant isolation, allocation locking, immutable approvals, separation 
 4. Publish the measured result including a zero or negative result, which is the validation discipline already written in the research documents.
 
 Until that measurement exists, the correct claim is narrower. A named residual gate in the requirements matrix, customer fuzzy duplicate policy and false positive assessment under FR-04, now has a deterministic candidate mechanism with tests and an invariant. The policy decision about tolerances and write off thresholds still belongs to the customer.
+
+## Recheck 2026-12-13, same ten, fresh star counts
+
+The ten collections were re-read from the GitHub API on 2026-12-13 for the RFC standards slice. The ranking is unchanged and every count moved up by a few hundred to a few thousand, which is consistent with attention, not with quality. Stars are still not review.
+
+| Rank | Repository | Stars 2026-12-13 | Stars 2026-12-11 |
+| --- | --- | --- | --- |
+| 1 | mattpocock/skills | 346247 | 344418 |
+| 2 | obra/superpowers | 337250 | 335990 |
+| 3 | anthropics/skills | 207716 | 206755 |
+| 4 | addyosmani/agent-skills | 124544 | 124005 |
+| 5 | ComposioHQ/awesome-claude-skills | 81582 | 81397 |
+| 6 | K-Dense-AI/claude-scientific-skills | 60457 | 60184 |
+| 7 | hesreallyhim/awesome-claude-code | 59968 | 59803 |
+| 8 | sickn33/agentic-awesome-skills | 51452 | 51309 |
+| 9 | github/awesome-copilot | 42093 | 42018 |
+| 10 | VoltAgent/awesome-agent-skills | 38062 | 37990 |
+
+### What was taken into the RFC standards slice
+
+1. **Small composable units** from mattpocock/skills and anthropics/skills. Four independent modules (jcs, merkle, jws, ids) instead of one standards utility, each with its own focused test file, so one can be reviewed or removed without the others.
+2. **Tests as the proof** from addyosmani/agent-skills. The RFC number table came from the RFC itself, and every Merkle proof is verified exhaustively for small trees rather than by one example.
+3. **Validated domain knowledge paired with named sources** from K-Dense-AI/claude-scientific-skills. Each adopted standard cites the RFC section and the subject-index page it came from. Nothing is claimed from memory.
+4. **Plan preview before execution** from sickn33/agentic-awesome-skills. The triage rule and the rejected list were written before code, and they are recorded in docs/research/rfc-subject-fit-map.md and ADR-006.
+5. **Item by item selection** from the earlier working method. No collection was installed, and no standard was adopted because it was popular. Each one needed a trust boundary or an external verifier.

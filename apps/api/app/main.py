@@ -7,7 +7,6 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -17,7 +16,9 @@ from starlette.exceptions import HTTPException
 
 from app.config import settings
 from app.db import engine
+from app.problem_details import problem
 from app.routers.admin import router as admin_router
+from app.routers.audit_log import router as audit_log_router
 from app.routers.auth import router as auth_router
 from app.routers.disputes import router as disputes_router
 from app.routers.domain import router as domain_router
@@ -135,6 +136,7 @@ PREFIX = settings.api_prefix
 app.include_router(auth_router, prefix=PREFIX)
 app.include_router(reconcile_router, prefix=PREFIX)
 app.include_router(persistence_router, prefix=PREFIX)
+app.include_router(audit_log_router, prefix=PREFIX)
 app.include_router(domain_router, prefix=PREFIX)
 app.include_router(disputes_router, prefix=PREFIX)
 app.include_router(imports_router, prefix=PREFIX)
@@ -181,13 +183,7 @@ _metrics: dict[str, int] = defaultdict(int)
 async def request_size_limit(request: Request, call_next):
     content_length = request.headers.get("content-length")
     if content_length and int(content_length) > 2 * 1024 * 1024:
-        return JSONResponse(
-            status_code=413,
-            content={
-                "detail": "Request body too large",
-                "error": {"code": "413", "message": "Request body too large"},
-            },
-        )
+        return problem(413, detail="Request body too large", request=request)
     return await call_next(request)
 
 
@@ -201,13 +197,7 @@ async def rate_limit(request: Request, call_next):
     while bucket and bucket[0] < now - _RATE_WINDOW:
         bucket.popleft()
     if len(bucket) >= _RATE_LIMIT:
-        return JSONResponse(
-            status_code=429,
-            content={
-                "detail": "Rate limit exceeded",
-                "error": {"code": "429", "message": "Rate limit exceeded"},
-            },
-        )
+        return problem(429, detail="Rate limit exceeded", request=request)
     bucket.append(now)
     return await call_next(request)
 
@@ -239,31 +229,21 @@ def metrics():
 
 @app.exception_handler(HTTPException)
 async def http_error(request, exc):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={
-            "detail": exc.detail,
-            "error": {
-                "code": str(exc.status_code),
-                "message": exc.detail,
-                "request_id": getattr(request.state, "request_id", None),
-            },
-        },
+    return problem(
+        exc.status_code,
+        detail=str(exc.detail),
+        request=request,
+        headers=getattr(exc, "headers", None),
     )
 
 
 @app.exception_handler(IntegrityError)
 async def conflict_error(request, exc):
-    return JSONResponse(
-        status_code=409,
-        content={
-            "detail": "Conflicting or duplicate record",
-            "error": {
-                "code": "conflict",
-                "message": "Conflicting or duplicate record",
-                "request_id": getattr(request.state, "request_id", None),
-            },
-        },
+    return problem(
+        409,
+        detail="Conflicting or duplicate record",
+        code="conflict",
+        request=request,
     )
 
 
@@ -274,18 +254,12 @@ async def validation_error(request, exc):
         {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
         for error in exc.errors()
     ]
-    return JSONResponse(
-        status_code=422,
-        content=jsonable_encoder(
-            {
-                "detail": errors,
-                "error": {
-                    "code": "validation",
-                    "message": "Request validation failed",
-                    "request_id": getattr(request.state, "request_id", None),
-                },
-            }
-        ),
+    return problem(
+        422,
+        detail="Request validation failed",
+        code="validation",
+        request=request,
+        errors=errors,
     )
 
 

@@ -5,13 +5,16 @@ from __future__ import annotations
 import base64
 from typing import cast
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
-from app.models import UserPublicKey
+from app.jws import public_jwk, thumbprint
+from app.models import UserPublicKey, UserSigningKey
 
 router = APIRouter(prefix="/signing", tags=["signing"])
 
@@ -44,6 +47,45 @@ def register_key(
     return {"id": record.id, "user_id": user.id}
 
 
+@router.get("/keys/{user_id}/jwks")
+def user_jwks(user_id: str, db: Session = Depends(get_db)):
+    """Publish a user's active P-256 public keys as a JWK Set (RFC 7517).
+
+    A verifier of a signed checkpoint needs the signer's public key and
+    nothing else. Each key carries the RFC 7638 thumbprint as ``kid`` so
+    the JWS header and this set can be matched without a shared
+    registry.
+    """
+    keys: list[dict] = []
+    seen: set[str] = set()
+
+    def add(public_key) -> None:
+        if (
+            not isinstance(public_key, EllipticCurvePublicKey)
+            or public_key.curve.name != "secp256r1"
+        ):
+            return
+        jwk = public_jwk(public_key)
+        jwk.update({"use": "sig", "alg": "ES256", "kid": thumbprint(jwk)})
+        if jwk["kid"] not in seen:
+            seen.add(jwk["kid"])
+            keys.append(jwk)
+
+    for record in db.query(UserPublicKey).filter_by(user_id=user_id, revoked_at=None):
+        try:
+            add(serialization.load_der_public_key(base64.b64decode(record.spki_b64)))
+        except (ValueError, TypeError):
+            continue
+    for record in db.query(UserSigningKey).filter_by(user_id=user_id, revoked_at=None):
+        try:
+            add(serialization.load_pem_public_key(record.public_key_pem.encode()))
+        except (ValueError, TypeError):
+            continue
+    if not keys:
+        raise HTTPException(404, "no public keys registered")
+    return {"keys": keys}
+
+
 @router.post("/verify")
 def verify(body: VerifyIn, db: Session = Depends(get_db)):
     record = (
@@ -55,9 +97,8 @@ def verify(body: VerifyIn, db: Session = Depends(get_db)):
     if record is None:
         raise HTTPException(404, "no public key registered")
     from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.asymmetric import ec
-    from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
     from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
     public_key = cast(

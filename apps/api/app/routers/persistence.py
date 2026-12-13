@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from app.attestation import attestation_hash
+from app.attestation import attestation_hash, canonical_payload
 from app.auth import get_current_user
 from app.crypto_sign import sign_payload
 from app.db import get_db
@@ -24,6 +24,7 @@ from app.engine import (
     reconcile_line,
     select_contract_version,
 )
+from app.http_digest import digest_fields
 from app.models import (
     Approval,
     AuditEvent,
@@ -573,7 +574,7 @@ def create_approval(
     if body.client_signature and body.client_public_key_spki:
         from app.crypto_sign import verify_webcrypto_signature
 
-        client_msg = json.dumps(
+        client_msg = canonical_payload(
             {
                 "run_id": run.id,
                 "invoice_line_id": body.invoice_line_id,
@@ -581,10 +582,7 @@ def create_approval(
                 "amount": str(body.amount),
                 "reason": body.reason,
                 "run_version": run.version,
-            },
-            sort_keys=True,
-            separators=(",", ":"),
-            ensure_ascii=False,
+            }
         )
         if not verify_webcrypto_signature(
             body.client_public_key_spki, client_msg, body.client_signature
@@ -1174,6 +1172,7 @@ def download(
         headers={
             "Content-Disposition": f'attachment; filename="mineassure-{batch.id}.csv"',
             "X-Artifact-SHA256": batch.artifact_hash or "",
+            **digest_fields(batch.artifact_text or ""),
         },
     )
 

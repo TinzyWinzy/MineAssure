@@ -7,7 +7,9 @@ from app.auth import (
     demo_login_email_allowed,
     dev_login_enabled,
     get_current_user,
+    hash_password,
     memberships_of,
+    password_needs_rehash,
     verify_password,
 )
 from app.config import settings
@@ -46,6 +48,10 @@ def dev_login(body: DevLoginRequest, db: Session = Depends(get_db)):
         or not verify_password(body.password, user.hashed_password)
     ):
         raise HTTPException(status_code=401, detail="invalid credentials")
+    if password_needs_rehash(user.hashed_password):
+        # Opportunistic upgrade, only after the password was verified.
+        user.hashed_password = hash_password(body.password)
+        db.commit()
     ms = db.query(Membership).filter(Membership.user_id == user.id).all()
     memberships = [
         {"org_id": m.org_id, "site_id": m.site_id, "role": m.role} for m in ms

@@ -38,12 +38,34 @@ class Settings(BaseSettings):
     # fail storage operations loudly instead of writing to a wrong store.
     blob_read_write_token: str | None = None
     blob_store_id: str | None = None
+    # Document intake. No scanner is bundled. ClamAV is used only when
+    # explicitly configured, and an unscanned document is refused unless
+    # the development flag below is set. Production rejects the flag.
+    malware_scanner: str = "none"
+    clamav_path: str | None = None
+    defender_path: str | None = None
+    allow_unscanned_documents: bool = False
+    tesseract_path: str | None = None
+    ocr_timeout_seconds: int = 60
+    max_document_pages: int = 50
+    max_image_pixels: int = 40_000_000
+    max_image_dimension: int = 10_000
+    pdf_render_dpi: int = 150
+    # Argon2id work factors (RFC 9106). Tests lower these; production
+    # must not, which is why they are settings rather than constants.
+    argon2_time_cost: int = 3
+    argon2_memory_cost: int = 65536
+    argon2_parallelism: int = 4
 
     @model_validator(mode="after")
     def _require_secrets_in_production(self):
         if self.app_database_url:
             self.database_url = self.app_database_url
         if self.environment == "production":
+            if self.allow_unscanned_documents:
+                raise ValueError(
+                    "allow_unscanned_documents must not be enabled in production"
+                )
             if self.secret_key == "change-me":
                 raise ValueError("secret_key must be set in production")
             if not self.signing_key_secret or self.signing_key_secret == "change-me":

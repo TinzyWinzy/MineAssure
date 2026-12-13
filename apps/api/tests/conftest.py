@@ -19,6 +19,10 @@ if not TEST_DATABASE_URL.rsplit("/", 1)[-1].split("?")[0].endswith("_test"):
         "TEST_DATABASE_URL must name an isolated database ending in _test"
     )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+# Keep Argon2 cheap in tests. Production uses the defaults from config.
+os.environ.setdefault("ARGON2_TIME_COST", "1")
+os.environ.setdefault("ARGON2_MEMORY_COST", "8192")
+os.environ.setdefault("ARGON2_PARALLELISM", "1")
 
 from alembic.config import Config
 from fastapi.testclient import TestClient

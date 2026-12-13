@@ -239,3 +239,38 @@ def test_amount_conservation_and_deterministic_replay(quantity, rate):
     )
     assert result.approved_amount == 0
     assert result == reconcile_line(inv, contract(), Decimal(145), ["wr-1"])
+
+
+def test_missing_work_code_cannot_bind_an_arbitrary_rate():
+    # Without a work code there is no approved rate to match. The line must
+    # stay unverified instead of inheriting the first contract rate.
+    result = reconcile_line(invoice(work_code=None), contract(), Decimal(160), ["wr-1"])
+    codes = {finding["rule_code"] for finding in result.findings}
+    assert "R006" in codes
+    assert result.supported_amount == 0
+    assert result.unverified_amount == result.invoiced_amount
+
+
+def test_rate_line_is_matched_by_work_code_not_position():
+    multi = ContractVersionInput(
+        id="cv-multi",
+        status="approved",
+        effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+        effective_to=None,
+        currency="USD",
+        rate_lines=[
+            {"work_code": "EQ-HIRE", "unit": "hour", "rate": Decimal(300)},
+            {"work_code": "HAUL", "unit": "hour", "rate": Decimal(200)},
+        ],
+    )
+    inv = InvoiceLineInput(
+        line_id="L2",
+        quantity=Decimal(10),
+        unit="hour",
+        unit_price=Decimal(200),
+        work_code="HAUL",
+        service_date=datetime(2026, 10, 10, tzinfo=UTC),
+    )
+    result = reconcile_line(inv, multi, Decimal(10), ["wr-1"])
+    assert not any(f["rule_code"] == "R001" for f in result.findings)
+    assert result.supported_amount == Decimal("2000.00")

@@ -22,9 +22,9 @@ from app.db import Base
 
 
 def _uuid() -> str:
-    import uuid
+    from app.ids import uuid7_str
 
-    return str(uuid.uuid4())
+    return uuid7_str()
 
 
 # ---------------- Organisation / Site / Users ----------------

@@ -81,6 +81,11 @@ def _load_public(public_pem: str):
     return serialization.load_pem_public_key(public_pem.encode("ascii"))
 
 
+def load_private_key(encrypted_pem: str) -> EllipticCurvePrivateKey:
+    """Decrypt and load a stored signing key for use by a caller."""
+    return cast(EllipticCurvePrivateKey, _load_private(encrypted_pem))
+
+
 def sign_payload(encrypted_private_key: str, payload: str) -> str:
     private_key = cast(EllipticCurvePrivateKey, _load_private(encrypted_private_key))
     signature = private_key.sign(payload.encode("utf-8"), ec.ECDSA(hashes.SHA256()))

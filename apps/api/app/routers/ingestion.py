@@ -19,7 +19,22 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
+from app.extraction import (
+    ExtractionError,
+    extract_document,
+    suggest_mapping,
+)
+from app.http_digest import digest_fields
 from app.models import Contract, ImportBatch
+from app.quarantine import (
+    DOCUMENT_SUFFIXES,
+    DocumentQuarantined,
+    clearance,
+    is_document,
+)
+from app.quarantine import (
+    ERROR as SCAN_ERROR,
+)
 from app.routers.domain import (
     EvidenceIn,
     InvoiceIn,
@@ -63,6 +78,24 @@ def cell_text(value):
 def extract_file(raw, filename):
     suffix = PurePath(filename).suffix.lower()
     sheet = None
+    if suffix in DOCUMENT_SUFFIXES:
+        try:
+            table = extract_document(filename, raw)
+        except ExtractionError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {
+            "headers": table.headers,
+            "raw_rows": table.rows,
+            "source_rows": table.source_rows,
+            "sheet": table.sheet,
+            "rows": [],
+            "extraction": {
+                "engine": table.engine,
+                "confidence": table.confidence,
+                "page_count": table.page_count,
+                "notes": list(table.notes),
+            },
+        }
     if suffix == ".csv":
         try:
             text = raw.decode("utf-8-sig")
@@ -168,6 +201,11 @@ def batch_detail(db, batch):
         "headers": data.get("headers", []),
         "required_columns": required(batch.kind),
         "mapping": json.loads(batch.mapping_json or "{}"),
+        "mapping_suggestions": suggest_mapping(
+            data.get("headers", []), required(batch.kind)
+        ),
+        "extraction": data.get("extraction"),
+        "quarantine": meta.get("quarantine"),
         "sheet": data.get("sheet"),
         "row_count": len(data.get("raw_rows", [])),
         "preview": data.get("raw_rows", [])[:10],
@@ -280,6 +318,16 @@ def stage_file(
     if len(raw) > MAX_BYTES:
         raise HTTPException(413, "File limit is 2 MiB")
     filename = (file.filename or "upload")[:200]
+    verdict = None
+    if is_document(filename):
+        try:
+            verdict = clearance(filename, raw)
+        except DocumentQuarantined as exc:
+            status_code = 503 if exc.verdict.status == SCAN_ERROR else 422
+            raise HTTPException(
+                status_code,
+                f"Document quarantine {exc.verdict.status}, {exc.verdict.detail}",
+            ) from exc
     data = extract_file(raw, filename)
     digest = hashlib.sha256(raw).hexdigest()
     for prior in db.query(ImportBatch).filter_by(
@@ -304,7 +352,12 @@ def stage_file(
         status="staged",
         normalized_json=json.dumps(data),
         errors_json=json.dumps(
-            {"contract_id": contract_id, "errors": [], "accepted": 0}
+            {
+                "contract_id": contract_id,
+                "errors": [],
+                "accepted": 0,
+                "quarantine": verdict.as_dict() if verdict else None,
+            }
         ),
     )
     db.add(batch)
@@ -489,10 +542,14 @@ def template_download(kind: str, user=Depends(get_current_user)):
         "unit_price": "250",
     }
     columns = required(kind)
+    body = csv_bytes(columns, [[sample[column] for column in columns]])
     return Response(
-        csv_bytes(columns, [[sample[column] for column in columns]]),
+        body,
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{kind}-template.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{kind}-template.csv"',
+            **digest_fields(body),
+        },
     )
 
 
@@ -539,5 +596,8 @@ def file_download(
     return Response(
         content,
         media_type=mime,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            **digest_fields(content),
+        },
     )

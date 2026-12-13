@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
+from app.http_digest import digest_fields
 from app.models import (
     Approval,
     Contract,
@@ -273,6 +274,7 @@ def download_report(
         content,
         media_type=mime,
         headers={
-            "Content-Disposition": f'attachment; filename="reconciliation-{run_id}.{format}"'
+            "Content-Disposition": f'attachment; filename="reconciliation-{run_id}.{format}"',
+            **digest_fields(content),
         },
     )

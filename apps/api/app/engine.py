@@ -163,10 +163,17 @@ def select_contract_version(
 def find_rate_line(
     version: ContractVersionInput | None, work_code: str | None
 ) -> dict | None:
-    if version is None:
+    """Match a rate line by explicit work code.
+
+    A missing work code must not bind to an arbitrary rate line. The old
+    wildcard behaviour let an invoice line without a code inherit the
+    first contract rate, which is a false-support path in a financial
+    system. Unsupported inputs are unverified instead.
+    """
+    if version is None or work_code is None:
         return None
     for rl in version.rate_lines:
-        if work_code is None or rl.get("work_code") == work_code:
+        if rl.get("work_code") == work_code:
             return rl
     return None
 

@@ -197,3 +197,108 @@ The API suite was rerun after the row-level security commit, so the 146-test cla
 - Created a private Blob store in fra1 and connected it to the API project. The adapter round trip against the real store passed for put, exists, get and delete after the SDK header set was aligned from the official SDK source. Staged imports still persist bytes in Neon at the current pilot limit, so Blob wiring behind the storage interface remains a follow up and no upload claim through Blob is made.
 - Deployed both projects to production by CLI. Application SSO deployment protection was disabled on both synthetic demo projects so the demo links open without a Vercel team login, while application authentication and the demo.local login bound remain in force. The GitHub login connection has not been added on the Vercel account, so pushes do not auto deploy until that dashboard step is completed.
 - Hosted verification reproduced in this session gave health ok and readiness ready on the production API domain, a successful demo login, dashboard totals of invoiced 47200 and supported 34800 and unverified 7200 and variance 5200, a 401 for the cron path without a secret, and a browser sign in on the production web domain showing the same totals with no page errors. Preview deployments are not configured with the per branch application role yet and will fail loudly at the startup guard until that wiring exists. Production release gates for real client data are unchanged.
+
+## RFC standards alignment (13 December 2026)
+
+- Researched the RFC Editor subject index and recorded the full fit map at `docs/research/rfc-subject-fit-map.md`, with the decision at `docs/ADRs/006-rfc-standards-alignment.md`. Six standards were adopted where a trust boundary or an external verifier exists, and identity standards were deferred because no customer identity provider exists to test against.
+- `app/jcs.py` implements RFC 8785 canonicalization over I-JSON and rejects NaN, Infinity, lone surrogates, non-string keys and integers that do not round-trip through a double. `app/attestation.py` hashes with JCS and keeps the legacy encoder plus a classifier so earlier attestations stay verifiable.
+- `app/merkle.py` implements RFC 9162 tree hashing, inclusion proofs and consistency proofs with their verification algorithms. `app/routers/audit_log.py` exposes the audit checkpoint, inclusion proof and consistency proof, and a POST checkpoint signs the statement as an ES256 JWS and appends it to the audit log.
+- `app/jws.py` adds compact ES256 JWS, EC JWK export and RFC 7638 thumbprints. `GET /signing/keys/{user_id}/jwks` publishes a user's active P-256 keys.
+- `app/problem_details.py` makes every error path RFC 9457 `problem+json` while keeping the legacy `detail` and `error` members. Download responses now carry RFC 9530 `Content-Digest` and `Repr-Digest`. New primary keys are RFC 9562 UUIDv7 through `app/ids.py`.
+- `docs/openapi.json` was regenerated. This also clears the 11 December note that the checked-in schema predated the dispute and unit endpoints.
+
+| Check (13 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **342 passed**, 43.10 s, one upstream Starlette/httpx deprecation warning. |
+| New standards tests | 151, covering RFC 8785 Table 1 vectors, UTF-16 key order, exhaustive Merkle inclusion proofs for tree sizes 1 to 64, consistency pairs up to 33, JWS round trip and tamper rejection, JWK thumbprints, UUIDv7 layout and monotonicity, checkpoint API proofs and JWS verification through JWKS, and problem-details envelopes. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 63 files formatted. |
+
+Not established. No external timestamp authority, no production identity provider, no independent security review, and no customer has retained a signed checkpoint root. The dispute bundle still uses its 1.0 legacy canonical hash because recipients may already verify it. A versioned JCS migration is recorded as a follow up in ADR-006.
+
+## POC discrepancy detection baseline (13 December 2026)
+
+- Added a seeded, labeled synthetic corpus (`apps/api/app/poc_corpus.py`), a scoring harness (`apps/api/app/poc_eval.py`) and a runner (`scripts/score-corpus.py`). The record is `docs/poc-detection-baseline.md` and the machine report is `docs/research/poc-corpus-report.json`.
+- The corpus has **88 scenarios** from 29 templates over 3 seeded variants, covering all seven rule codes, clean and legitimate cases that must not fire, single discrepancies and compound failures. Labels are declared by construction, not read back from the engine.
+- `scripts/score-corpus.py` reports **PASS**, with precision 1.0 and recall 1.0 for R001, R002, R003, R004, R006, R007 and R008, 9 of 9 suspected duplicate candidates with no false candidate, 88 of 88 amount outcomes correct, and zero amount conservation violations.
+- The corpus exposed that `find_rate_line` bound a line with no work code to the first contract rate line. It now requires an explicit work code, so such a line stays unverified under R006. This is a safer behaviour, not a claim that a real invoice hit it. Two engine tests were added.
+
+| Check (13 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `python scripts/score-corpus.py` | **PASS**, 88 scenarios, all rules precision and recall 1.0, exit 0. |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **353 passed**, 65.74 s, one upstream Starlette/httpx deprecation warning. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 67 files formatted. |
+
+Not established. The corpus is engine-level and synthetic. It does not measure document extraction from a real PDF invoice, the persisted path for all 88 scenarios, performance at volume, or behaviour on customer data. The customer shadow-mode measurement remains the gate.
+
+## Document intake, quarantine, OCR and mapping (13 December 2026)
+
+- Added a fail-closed document quarantine (`apps/api/app/quarantine.py`) and extraction (`apps/api/app/extraction.py`), wired into the existing staged ingestion path. The record is `docs/document-intake.md`.
+- Quarantine has no bundled scanner. With none configured the verdict is `unscanned` and the document is refused. `ALLOW_UNSCANNED_DOCUMENTS` permits it for synthetic demos only and production configuration rejects the flag. A ClamAV adapter maps exit 0 to clean, 1 to infected with the parsed signature and anything else to error.
+- Text PDFs are extracted with PyPDF2 using positioned text runs, and images with the installed Tesseract 5.5 TSV output. Positioned words become a table, and the existing human mapping, typed validation and atomic commit stages remain the gate. Mapping suggestions are shown but never bypass the mapping step.
+- Scanned PDFs are refused with a precise reason because no page rasterizer is a dependency. `InfoPacket.pdf` is used as the real fixture for that refusal.
+- PyPDF2 3.0.1 is now a declared dependency. It was installed but undeclared. It emits a deprecation warning in favour of pypdf, which is recorded as follow-up debt.
+
+| Check (13 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **375 passed**, 145.07 s, one upstream Starlette/httpx warning and one PyPDF2 deprecation warning. |
+| New document tests | 22, including real PDF extraction, real OCR on a committed screenshot, scanned PDF refusal, infected and unscanned refusal, and the API stage path. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 72 files formatted. |
+
+Not established. OCR accuracy on real invoices, OCR of scanned PDFs, malware scanning with a real engine, image pixel limits, and Tesseract hardening against hostile images all remain open. The machine has Tesseract but no ClamAV, so the scanner adapter is tested with a fake runner only.
+
+## Document intake gaps closed (13 December 2026)
+
+- Migrated PDF reading from the deprecated PyPDF2 to pypdf 7.3.1. The deprecation warning is gone and the dependency is current.
+- Added scanned PDF OCR through the pdfium renderer (pypdfium2 5.15.2) at a bounded DPI. A page of the committed scanned `InfoPacket.pdf` is rendered and OCRed in the suite, so the previously refused case is now a working, tested path.
+- Added header-only image dimension parsing for PNG, JPEG and TIFF with limits of 10000 pixels per side and 40 million pixels total, so an oversized or bomb-style image is refused before any decoder or OCR engine sees it.
+- Added an OCR accuracy harness (`apps/api/app/ocr_eval.py`) using word error rate. The clean rendered table fixture scores **0.0**. That is a floor for the harness, not an estimate for a scanned invoice.
+- Pillow 13.0.0, pypdf 7.3.1 and pypdfium2 5.15.2 are declared dependencies.
+- A real defect was found by the new tests. Tesseract output was decoded with the Windows locale codec and could crash on non-ASCII bytes. Subprocess output is now decoded as UTF-8 with replacement in both OCR and ClamAV adapters.
+
+| Check (13 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **381 passed**, 40.46 s, one upstream Starlette/httpx warning. |
+| Document tests | 28, including scanned PDF render and OCR, real OCR on a screenshot, image dimension limits, oversize refusal and the OCR word error baseline. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 74 files formatted. |
+
+Still open. Malware scanning with a real engine is blocked because ClamAV is not installed on this host. OCR accuracy on real invoices needs a labeled customer sample. Full sandboxing of Tesseract and pdfium is an operating-system control.
+
+## Open blockers worked (13 December 2026)
+
+- **Password hashing, RFC 9106.** New passwords use Argon2id through argon2-cffi 25.1.0. Existing bcrypt hashes still verify, and a successful login rehashes them, so no user is locked out and no stored hash is invalidated. Work factors are settings so tests can lower them, with production defaults of 3 passes, 64 MiB and 4 lanes.
+- **Real malware engine.** The earlier statement that no engine was available was wrong for this host. Windows Defender ships a command line at `MpCmdRun.exe`, and a `WindowsDefenderScanner` adapter now uses it, selected with `MALWARE_SCANNER=defender`. It is tested for real against a clean file and the EICAR test file, which it reports as a named threat. The ClamAV adapter remains for portable deployments and is still fake-runner tested only.
+- **Dispute bundle hash, version 1.1.** The bundle now declares `bundle_version` 1.1 and `content_hash_alg` sha256-jcs, and hashes with RFC 8785 instead of the legacy encoder. A recipient can reproduce the hash with any JCS library. Version 1.0 recipients are unaffected because the version field identifies the encoding.
+
+| Check (13 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **390 passed**, 17.06 s, one upstream Starlette/httpx warning. |
+| New tests | 9, covering Argon2id hashes, bcrypt compatibility, rehash on login, no rehash on failure, Defender exit code mapping, a real Defender scan, and JCS bundle reproducibility. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 74 files formatted. |
+
+Remaining blockers and their owners. Production identity needs a customer identity provider. OCR accuracy on real invoices needs a labeled customer sample. ClamAV is not installed here, though Defender covers this host. Sandboxing of Tesseract and pdfium is an operating-system control. RFC 3161 timestamping needs a timestamp authority. The persisted corpus across all POC scenarios is engineering work that remains.
+
+## Persisted POC corpus (14 December 2026)
+
+- Added `apps/api/tests/test_persisted_corpus.py`, which runs the discrepancy classes through the database-backed API rather than the pure engine. Seven parametrized cases assert the exact finding set, exact amounts and the approval outcome, and one uploaded three-row invoice CSV is carried through stage, mapping, validation, commit and reconciliation with per-row findings.
+- The persisted path corrected two engine-only labels. Missing evidence also raises R002 because verified quantity is zero, and an out-of-window line with no effective contract version also raises R006. Both are correct and are recorded in `docs/poc-detection-baseline.md`.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **398 passed**, 13.23 s, one upstream Starlette/httpx warning. |
+| New persisted corpus tests | 8, all passing. |
+
+Still open. The generated TypeScript client from OpenAPI is the next approved slice. Real customer invoice data remains blocked on pilot authorization.
+
+## Generated TypeScript client (14 December 2026)
+
+- Generated `apps/web/src/generated/api.d.ts` from `docs/openapi.json` with openapi-typescript 7.13.0, covering 81 operations, 76 of which carry a JSON response schema.
+- `apps/web/src/api.ts` now exports `ApiResponse`, `ApiBody` and `apiOp`, a typed wrapper over the same fetch and error handling as `api`. `ApprovalForm` uses it for the finance approval call, so a backend contract change fails `tsc` instead of a runtime request. Parameterised paths still use the untyped `api` until a path builder exists.
+- Added `npm run generate:api` and `npm run check:api`, the latter regenerates and fails on a git diff, so schema drift is caught in CI.
+- openapi-typescript declares a TypeScript ^5 peer range while the app builds on TypeScript 6.0.3. The generated types compile cleanly under 6, and `apps/web/.npmrc` sets `legacy-peer-deps` with the reason recorded so `npm ci` stays reproducible.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `npm run build` (`tsc -b && vite build`) | Passed, 40 modules. |
+| `npm run lint` (`oxlint`) | Passed. |
+| `npm run format:check` | Passed, generated file excluded by `.prettierignore`. |
+| `npm ci --dry-run` | Up to date, confirms the peer setting makes installs reproducible. |
