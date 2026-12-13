@@ -12,7 +12,9 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+from jwt import InvalidTokenError
+from jwt import decode as jwt_decode
+from jwt import encode as jwt_encode
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -59,13 +61,13 @@ def password_needs_rehash(hashed: str) -> bool:
 def create_access_token(user_id: str, memberships: list[dict]) -> str:
     expire = datetime.now(UTC) + timedelta(hours=8)
     payload = {"sub": user_id, "memberships": memberships, "exp": expire}
-    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+    return jwt_encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
 
 def decode_token(token: str) -> dict:
     try:
-        return jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
-    except JWTError as e:
+        return jwt_decode(token, settings.secret_key, algorithms=[ALGORITHM])
+    except InvalidTokenError as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid token"
         ) from e

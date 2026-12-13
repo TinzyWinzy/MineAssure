@@ -68,8 +68,14 @@ class Settings(BaseSettings):
                 )
             if self.secret_key == "change-me":
                 raise ValueError("secret_key must be set in production")
+            # RFC 7518 section 3.2, an HMAC key for HS256 must be at least
+            # 32 bytes. A shorter key weakens every session token.
+            if len(self.secret_key.encode("utf-8")) < 32:
+                raise ValueError("secret_key must be at least 32 bytes")
             if not self.signing_key_secret or self.signing_key_secret == "change-me":
                 raise ValueError("signing_key_secret must be set in production")
+            if len(self.signing_key_secret.encode("utf-8")) < 32:
+                raise ValueError("signing_key_secret must be at least 32 bytes")
             if self.signing_key_secret == self.secret_key:
                 raise ValueError(
                     "signing_key_secret must differ from secret_key; session and "

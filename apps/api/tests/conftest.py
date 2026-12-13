@@ -19,6 +19,9 @@ if not TEST_DATABASE_URL.rsplit("/", 1)[-1].split("?")[0].endswith("_test"):
         "TEST_DATABASE_URL must name an isolated database ending in _test"
     )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+# A 32 byte HMAC key, as RFC 7518 requires for HS256. The default
+# development key is intentionally short and PyJWT warns about it.
+os.environ.setdefault("SECRET_KEY", "test-session-secret-" + "0" * 16)
 # Keep Argon2 cheap in tests. Production uses the defaults from config.
 os.environ.setdefault("ARGON2_TIME_COST", "1")
 os.environ.setdefault("ARGON2_MEMORY_COST", "8192")

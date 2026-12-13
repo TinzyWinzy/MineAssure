@@ -15,15 +15,30 @@ from app.crypto_sign import (
 def test_production_requires_a_separate_signing_secret():
     common = {
         "environment": "production",
-        "secret_key": "session-secret-value",
+        "secret_key": "session-secret-value-long-enough-for-hs256",
         "database_url": "postgresql+psycopg://user:pass@db.example/mineassure",
     }
     with pytest.raises(ValidationError):
         Settings(**common)
     with pytest.raises(ValidationError):
-        Settings(**common, signing_key_secret="session-secret-value")
-    accepted = Settings(**common, signing_key_secret="independent-signing-secret")
-    assert accepted.signing_key_secret == "independent-signing-secret"
+        Settings(
+            **common,
+            signing_key_secret="session-secret-value-long-enough-for-hs256",
+        )
+    accepted = Settings(
+        **common, signing_key_secret="independent-signing-secret-32-bytes"
+    )
+    assert accepted.signing_key_secret == "independent-signing-secret-32-bytes"
+
+
+def test_production_rejects_short_hmac_secrets():
+    with pytest.raises(ValidationError):
+        Settings(
+            environment="production",
+            secret_key="short",
+            signing_key_secret="independent-signing-secret-32-bytes",
+            database_url="postgresql+psycopg://user:pass@db.example/mineassure",
+        )
 
 
 def test_development_without_signing_secret_keeps_existing_keys_readable(monkeypatch):

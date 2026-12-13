@@ -52,8 +52,8 @@ def test_dev_flag_allows_unscanned_but_never_relabels_it_clean(monkeypatch):
 def test_production_rejects_the_unscanned_flag():
     common = {
         "environment": "production",
-        "secret_key": "session-secret-value",
-        "signing_key_secret": "independent-signing-secret",
+        "secret_key": "session-secret-value-long-enough-for-hs256",
+        "signing_key_secret": "independent-signing-secret-32-bytes",
         "database_url": "postgresql+psycopg://user:pass@db.example/mineassure",
     }
     with pytest.raises(ValidationError):

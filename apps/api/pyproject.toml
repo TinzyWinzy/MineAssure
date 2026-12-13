@@ -10,7 +10,7 @@ dependencies = [
   "psycopg[binary]==3.3.6",
   "pydantic==2.14.1",
   "pydantic-settings==2.16.1",
-  "python-jose[cryptography]==3.5.0",
+  "PyJWT==2.15.1",
   "bcrypt==5.0.0",
   "python-multipart==0.0.32",
   "openpyxl==3.1.5",

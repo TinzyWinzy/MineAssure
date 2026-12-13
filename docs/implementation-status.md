@@ -302,3 +302,15 @@ Still open. The generated TypeScript client from OpenAPI is the next approved sl
 | `npm run lint` (`oxlint`) | Passed. |
 | `npm run format:check` | Passed, generated file excluded by `.prettierignore`. |
 | `npm ci --dry-run` | Up to date, confirms the peer setting makes installs reproducible. |
+
+## Critical dependency alert fixed (14 December 2026)
+
+- The push reported one critical Dependabot alert. An OSV query over the pinned Python dependencies identified python-jose 3.5.0, advisory GHSA-3qf3-8w2g-rqmx, an algorithm confusion guard bypass with DER encoded public keys and no fixed release through 3.5.0. The application restricts decode to HS256, which is the documented mitigation, but staying on a library with an unpatched critical advisory is not acceptable.
+- Replaced python-jose with PyJWT 2.15.1 in `app/auth.py` and `pyproject.toml`, uninstalled the old package and reran the suite. No code imported it except the session token path.
+- PyJWT warned that the default 9 byte development secret is below the RFC 7518 HS256 minimum of 32 bytes. Production validation now rejects HMAC secrets shorter than 32 bytes for both `SECRET_KEY` and `SIGNING_KEY_SECRET`, and tests use a compliant key.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **399 passed**, 13.08 s, one upstream Starlette/httpx warning. |
+| OSV query for PyJWT 2.15.1 | No known advisories. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 76 files formatted. |
