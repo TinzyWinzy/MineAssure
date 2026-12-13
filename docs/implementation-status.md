@@ -314,3 +314,11 @@ Still open. The generated TypeScript client from OpenAPI is the next approved sl
 | `pytest -q` against project-local PostgreSQL 16 on port 55432 | **399 passed**, 13.08 s, one upstream Starlette/httpx warning. |
 | OSV query for PyJWT 2.15.1 | No known advisories. |
 | `ruff check app tests`, `ruff format --check app tests` | Clean, 76 files formatted. |
+
+## Vercel production deployment (14 December 2026)
+
+- Redeployed both Vercel projects to production after the standards, POC and document intake work. API at https://mineassure-api.vercel.app, web at https://mineassure-web.vercel.app.
+- The first API deployment returned 500 on /health and /ready. Runtime logs showed `ModuleNotFoundError: No module named cryptography` importing `app.main`. cryptography had only ever been installed transitively by python-jose, so removing jose exposed the undeclared dependency. It is now declared directly in both manifests, the fix was pushed and the API redeployed.
+- Hosted verification after the fix. API /health returned 200 with environment production, /ready returned 200 ready. Web returned 200. A demo login as `admin@demo.local` succeeded and the dashboard reproduced invoiced **47200**, supported **34800**, unverified **7200** and quantified variance **5200**, matching the previously recorded demonstration.
+
+This is the synthetic demonstration host. It is not a production release for customer data, and the release gates in the threat model still apply.
