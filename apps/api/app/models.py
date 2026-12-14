@@ -9,6 +9,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     LargeBinary,
     Numeric,
@@ -39,6 +40,7 @@ class Organisation(Base):
 
 class Site(Base):
     __tablename__ = "sites"
+    __table_args__ = (UniqueConstraint("id", "org_id", name="uq_sites_id_org"),)
     id = Column(String, primary_key=True, default=_uuid)
     org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
     name = Column(String, nullable=False)
@@ -71,6 +73,7 @@ class Membership(Base):
 
 class Contractor(Base):
     __tablename__ = "contractors"
+    __table_args__ = (UniqueConstraint("id", "org_id", name="uq_contractors_id_org"),)
     id = Column(String, primary_key=True, default=_uuid)
     org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
     name = Column(String, nullable=False)
@@ -83,6 +86,19 @@ class Contractor(Base):
 
 class Contract(Base):
     __tablename__ = "contracts"
+    __table_args__ = (
+        UniqueConstraint("id", "org_id", name="uq_contracts_id_org"),
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_contracts_site_org",
+        ),
+        ForeignKeyConstraint(
+            ["contractor_id", "org_id"],
+            ["contractors.id", "contractors.org_id"],
+            name="fk_contracts_contractor_org",
+        ),
+    )
     id = Column(String, primary_key=True, default=_uuid)
     org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
     site_id = Column(String, ForeignKey("sites.id"), nullable=False, index=True)
@@ -170,6 +186,18 @@ class EvidenceFile(Base):
 
 class WorkRecord(Base):
     __tablename__ = "work_records"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_work_records_site_org",
+        ),
+        ForeignKeyConstraint(
+            ["contract_id", "org_id"],
+            ["contracts.id", "contracts.org_id"],
+            name="fk_work_records_contract_org",
+        ),
+    )
     id = Column(String, primary_key=True, default=_uuid)
     org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
     site_id = Column(String, ForeignKey("sites.id"), nullable=False, index=True)
@@ -258,6 +286,22 @@ class Invoice(Base):
         UniqueConstraint(
             "org_id", "contractor_id", "supplier_invoice_no", name="uq_invoice_ref"
         ),
+        UniqueConstraint("id", "org_id", name="uq_invoices_id_org"),
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_invoices_site_org",
+        ),
+        ForeignKeyConstraint(
+            ["contract_id", "org_id"],
+            ["contracts.id", "contracts.org_id"],
+            name="fk_invoices_contract_org",
+        ),
+        ForeignKeyConstraint(
+            ["contractor_id", "org_id"],
+            ["contractors.id", "contractors.org_id"],
+            name="fk_invoices_contractor_org",
+        ),
     )
 
 
@@ -281,6 +325,19 @@ class InvoiceLine(Base):
 
 class ReconciliationRun(Base):
     __tablename__ = "reconciliation_runs"
+    __table_args__ = (
+        UniqueConstraint("id", "org_id", name="uq_runs_id_org"),
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_runs_site_org",
+        ),
+        ForeignKeyConstraint(
+            ["invoice_id", "org_id"],
+            ["invoices.id", "invoices.org_id"],
+            name="fk_runs_invoice_org",
+        ),
+    )
     id = Column(String, primary_key=True, default=_uuid)
     org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
     site_id = Column(String, ForeignKey("sites.id"), nullable=False, index=True)
@@ -366,6 +423,13 @@ class UserSigningKey(Base):
 
 class Case(Base):
     __tablename__ = "cases"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_cases_site_org",
+        ),
+    )
     id = Column(String, primary_key=True, default=_uuid)
     org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
     site_id = Column(String, ForeignKey("sites.id"), nullable=True, index=True)
@@ -414,6 +478,13 @@ class Reversal(Base):
     """An append only correction of an approval. The original is never edited."""
 
     __tablename__ = "reversals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_reversals_site_org",
+        ),
+    )
     id = Column(String, primary_key=True, default=_uuid)
     org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
     site_id = Column(String, ForeignKey("sites.id"), nullable=False, index=True)
@@ -440,6 +511,13 @@ class Dispute(Base):
     """
 
     __tablename__ = "disputes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_disputes_site_org",
+        ),
+    )
     id = Column(String, primary_key=True, default=_uuid)
     org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
     site_id = Column(String, ForeignKey("sites.id"), nullable=False, index=True)
@@ -495,6 +573,17 @@ class ExportBatch(Base):
     __table_args__ = (
         UniqueConstraint(
             "org_id", "site_id", "idempotency_key", name="uq_export_idempotency"
+        ),
+        UniqueConstraint("id", "org_id", name="uq_export_batches_id_org"),
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_export_batches_site_org",
+        ),
+        ForeignKeyConstraint(
+            ["run_id", "org_id"],
+            ["reconciliation_runs.id", "reconciliation_runs.org_id"],
+            name="fk_export_batches_run_org",
         ),
     )
 

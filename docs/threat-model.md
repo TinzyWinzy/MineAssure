@@ -4,7 +4,7 @@ Assets: contract versions/rates, operational evidence, invoice snapshots, alloca
 
 | Threat | Required control / verification |
 | --- | --- |
-| Cross-tenant/site object access | Scope parent and child objects, derive authority server-side, exercise IDOR tests across roles and sites; PostgreSQL RLS implemented on all org-scoped tables (migration 0011, ``mineassure_app`` role, tenant GUCs set per request, production startup guard) and verified by a dedicated security suite. |
+| Cross-tenant/site object access | Scope parent and child objects, derive authority server-side, exercise IDOR tests across roles and sites; PostgreSQL RLS implemented on all org-scoped tables (migration 0011, ``mineassure_app`` role, tenant GUCs set per request, production startup guard) and verified by a dedicated security suite. Composite foreign keys (migration e1368262947c) additionally enforce at the database that an org-scoped child and its parent share one organisation. |
 | Forged evidence or reviewer | Ignore caller-supplied verified balances and reviewer names; read attested stored records and authenticated actor. Distinct preparer/approver checks. |
 | Concurrent reuse of work | Lock evidence rows inside transactions; enforce allocation conservation under real PostgreSQL contention. |
 | Stale or repeated approval/export | Lock current run/results, verify version/authority, persist immutable decisions and export rows, reject stale mutation and repeated postings. |

@@ -409,3 +409,18 @@ This removes a caveat from the bundle's stated limits, it is not a product miles
 | Web build and format check | Passed. |
 
 Still open. Customer identity provider validation, MFA configuration at that provider, SCIM provisioning and single logout.
+
+## Composite tenant isolation constraints (14 December 2026)
+
+- Migration `e1368262947c` adds two column unique constraints on the org-scoped parents (sites, contractors, contracts, invoices, reconciliation_runs, export_batches) and 14 composite foreign keys so a child row and its parent must share one organisation. Covered links include invoices to site, contract and contractor, work records to site and contract, runs to site and invoice, export batches to site and run, and cases, reversals and disputes to site.
+- The constraints are declared in the SQLAlchemy models as well as the migration, so `alembic check` still reports no drift.
+- Three tests write cross-tenant rows directly through the session, bypassing the application checks, and assert the database refuses each with the named constraint.
+- Cost, each parent gains a two column unique index. That is the price of a guarantee that does not depend on application code.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **422 passed**, 33.13 s, one upstream Starlette/httpx warning. |
+| `alembic upgrade head` then `alembic check` | Migration applied, **No new upgrade operations detected.** |
+| New isolation tests | 3, all passing, each asserting the specific constraint name. |
+
+Still open. Child tables without `org_id`, such as invoice lines, results, findings and approvals, are still protected only through their parent and RLS. Extending composite keys to them requires adding and backfilling tenant columns, which is a larger migration.
