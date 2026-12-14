@@ -637,7 +637,8 @@ td small {
 }
 .count {
   font-size: 10px;
-  color: #67745f;
+  /* 6.35:1 on the chip background, WCAG AA needs 4.5:1 at this size. */
+  color: #4f5a47;
   background: #edf1e6;
   border-radius: 4px;
   padding: 5px 8px;

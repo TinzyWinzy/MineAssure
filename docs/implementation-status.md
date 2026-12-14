@@ -424,3 +424,15 @@ Still open. Customer identity provider validation, MFA configuration at that pro
 | New isolation tests | 3, all passing, each asserting the specific constraint name. |
 
 Still open. Child tables without `org_id`, such as invoice lines, results, findings and approvals, are still protected only through their parent and RLS. Extending composite keys to them requires adding and backfilling tenant columns, which is a larger migration.
+
+## Accessibility sweep across every screen (14 December 2026)
+
+- Added `apps/web/tests/accessibility.spec.ts`, an axe sweep with the WCAG A and AA tags over the sign in screen at desktop and mobile, all eleven workspace screens at desktop, and Invoices, Approvals and Files at mobile. Mobile navigation opens the off canvas menu first, as a user must.
+- The sweep found one real defect. The count chip on registers, `.count`, had a contrast ratio of **4.32:1** against its own background, below the 4.5:1 AA threshold for 10px text. It is now `#4f5a47`, measured at **6.35:1**.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `npx playwright test tests/accessibility.spec.ts` | **3 passed**, 56.3 s, zero WCAG A or AA violations across the swept screens. |
+| `npm run lint`, `npm run format:check`, `npm run build` | Passed. |
+
+Remaining. Automated axe checks do not replace a manual screen reader and keyboard audit, and the sweep runs against the synthetic demonstration data.
