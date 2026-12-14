@@ -1,0 +1,69 @@
+"""A real persisted approval produces a verifiable proof bundle."""
+
+import json
+from decimal import Decimal
+
+from cryptography.hazmat.primitives import serialization
+from test_persistence import approve, run_invoice
+
+from app.jws import b64url_decode, verify_jws
+from app.merkle import verify_inclusion
+from app.models import Approval, UserSigningKey
+from app.services.audit_log import audit_leaf, ordered_events
+
+
+def _signer_public_key(db, approval_id):
+    approval = db.get(Approval, approval_id)
+    signer = db.get(UserSigningKey, approval.signer_key_id)
+    return serialization.load_pem_public_key(signer.public_key_pem.encode())
+
+
+def _decided_run(client, pilot):
+    invoice, line = pilot["invoice"]()
+    pilot["evidence"]()
+    run = run_invoice(client, pilot, invoice).json()
+    approval = approve(client, pilot, run, line, "30000").json()
+    return run, line, approval
+
+
+def test_approval_proof_bundle_verifies(client, db, pilot):
+    run, _line, approval = _decided_run(client, pilot)
+    response = client.get(
+        f"/api/v1/approvals/{approval['id']}/proof-bundle",
+        headers=pilot["headers"]("auditor"),
+    )
+    assert response.status_code == 200, response.text
+    bundle = response.json()
+    assert bundle["bundle_version"] == "1.0"
+
+    public_key = _signer_public_key(db, approval["id"])
+    payload = json.loads(verify_jws(bundle["signature"], public_key))
+    assert payload == bundle["payload"]
+    statement = json.loads(verify_jws(bundle["proof"]["checkpoint"], public_key))
+    assert verify_inclusion(
+        b64url_decode(bundle["proof"]["leaf"]),
+        bundle["proof"]["leaf_index"],
+        statement["tree_size"],
+        [b64url_decode(node) for node in bundle["proof"]["audit_path"]],
+        b64url_decode(statement["root_hash"]),
+    )
+
+    calculation = bundle["payload"]["calculation"]
+    assert Decimal(calculation["approved_amount"]) == Decimal(30000)
+    assert Decimal(calculation["supported_amount"]) == Decimal(34800)
+    assert Decimal(calculation["quantified_variance"]) == Decimal(5200)
+    assert bundle["payload"]["contract"]["contract_version_id"] == pilot["cv"].id
+    assert Decimal(bundle["payload"]["evidence"]["verified_quantity"]) == Decimal(145)
+
+    events = ordered_events(db, pilot["org"], pilot["site"])
+    decision_event = events[bundle["proof"]["leaf_index"]]
+    assert decision_event.action == "line.approved"
+    assert audit_leaf(decision_event) == b64url_decode(bundle["proof"]["leaf"])
+    assert bundle["payload"]["decision"]["run_id"] == run["id"]
+
+
+def test_proof_bundle_is_scoped_and_requires_auth(client, db, pilot):
+    _, _, approval = _decided_run(client, pilot)
+    path = f"/api/v1/approvals/{approval['id']}/proof-bundle"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=pilot["headers"]("outsider")).status_code == 403

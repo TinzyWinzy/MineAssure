@@ -1798,6 +1798,52 @@
         ]
       }
     },
+    "/api/v1/approvals/{approval_id}/proof-bundle": {
+      "get": {
+        "description": "Emit a portable, signed proof bundle for one recorded decision.\n\nThe frozen run snapshot supplies the contract version and the attested\nevidence, not current rows, so a later contract revision cannot change\nwhat the bundle says was used. The decision audit event is the Merkle\nleaf, and the checkpoint is signed with the same key that signed the\napproval.",
+        "operationId": "approval_proof_bundle_api_v1_approvals__approval_id__proof_bundle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approval Proof Bundle",
+        "tags": [
+          "assurance"
+        ]
+      }
+    },
     "/api/v1/audit": {
       "get": {
         "operationId": "audit_history_api_v1_audit_get",

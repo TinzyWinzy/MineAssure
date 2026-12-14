@@ -91,6 +91,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/{approval_id}/proof-bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approval Proof Bundle
+         * @description Emit a portable, signed proof bundle for one recorded decision.
+         *
+         *     The frozen run snapshot supplies the contract version and the attested
+         *     evidence, not current rows, so a later contract revision cannot change
+         *     what the bundle says was used. The decision audit event is the Merkle
+         *     leaf, and the checkpoint is signed with the same key that signed the
+         *     approval.
+         */
+        get: operations["approval_proof_bundle_api_v1_approvals__approval_id__proof_bundle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit": {
         parameters: {
             query?: never;
@@ -1818,6 +1844,37 @@ export interface operations {
                 "application/json": components["schemas"]["ApprovalIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approval_proof_bundle_api_v1_approvals__approval_id__proof_bundle_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

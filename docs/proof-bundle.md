@@ -80,6 +80,17 @@ Trust enters through the JWKS the verifier supplies. A bundle that carries its o
 
 Revocation is expressed by a `revoked_at` member on a JWKS key. Its presence rejects the key. The JWKS must reflect the verifier's current trust state, and historical verification at a past time is not supported in version 1.0.
 
+## Emitting a bundle
+
+`GET /api/v1/approvals/{approval_id}/proof-bundle` returns a bundle for one recorded decision, scoped to the reader's organisation and site.
+
+- The invoice, line, four-number result, findings and decision come from persisted rows.
+- The contract version, rate line and attested evidence come from the frozen run snapshot, whose hash is verified before the bundle is built. A later contract revision cannot change what the bundle says was used.
+- The Merkle log is the tenant and site audit history, and the leaf is the audit event that recorded the approval.
+- The payload and checkpoint are signed with the same key that signed the approval, and its public key is published at `GET /signing/keys/{user_id}/jwks`.
+
+The endpoint refuses an untrusted run, a missing or revoked signing key, a line absent from the snapshot and a missing decision event, with 409 rather than emitting a weaker bundle.
+
 ## Conformance vectors
 
 `packages/proof-bundle/vectors` holds signed bundles with expected outcomes.
@@ -106,7 +117,6 @@ The acceptance test is that a person who has never seen the MineAssure repositor
 
 ## Not included in version 1.0
 
-- A server endpoint that emits bundles from a live export. The generator is a library function today.
 - Authorization claims in the payload.
 - Historical key status at the checkpoint time.
 - A registry or governance body for the format. It is a specification candidate, not a standard.

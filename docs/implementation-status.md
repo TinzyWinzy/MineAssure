@@ -338,3 +338,17 @@ This is the synthetic demonstration host. It is not a production release for cus
 | `ruff check app tests`, `ruff format --check app tests` | Clean. |
 
 Not established. No server endpoint emits a bundle from a live export yet, the generator is a library function. The payload does not carry the authorization chain, so the verifier cannot and does not claim the approver had authority. No third party has adopted the format and it is a specification candidate, not a standard.
+
+## Proof bundle emission endpoint (14 December 2026)
+
+- Added `GET /api/v1/approvals/{approval_id}/proof-bundle`, which emits a signed bundle for one persisted decision. The contract version, rate line and attested evidence come from the frozen run snapshot after its hash is verified, not from current rows, so a later contract revision cannot change what the bundle claims was used. The Merkle leaf is the audit event that recorded the approval, and the payload and checkpoint are signed with the approval's own signing key.
+- The endpoint refuses with 409 on an untrusted run, a missing or revoked signing key, a line absent from the snapshot, or a missing decision event. It is scoped to the reader's organisation and site.
+- `docs/openapi.json` and the generated TypeScript client were regenerated for the new route.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **406 passed**, 32.24 s, one upstream Starlette/httpx warning. |
+| New API tests | 2, verifying the emitted bundle's JWS, checkpoint, inclusion path, leaf identity against the audit event, amounts and contract version, plus 401 and 403 scoping. |
+| `npm run build`, `npm run format:check` | Passed. |
+
+Still open. The payload does not carry the authorization chain. Historical key status at the checkpoint time is not supported. No third party has adopted the format.

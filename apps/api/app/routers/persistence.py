@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.attestation import attestation_hash, canonical_payload
 from app.auth import get_current_user
-from app.crypto_sign import sign_payload
+from app.crypto_sign import load_private_key, sign_payload
 from app.db import get_db
 from app.engine import (
     ContractVersionInput,
@@ -41,11 +41,18 @@ from app.models import (
     ReconciliationLineResult,
     ReconciliationRun,
     Reversal,
+    UserSigningKey,
     WorkRecord,
 )
+from app.proof_bundle import build_proof_bundle, iso_timestamp
 from app.routers.domain import Scoped, StrictModel, Text, invoice_row, utc
 from app.services.access import audit, entity_scope, fields, scope
 from app.services.allocation import allocated_quantity, reserve_allocation
+from app.services.audit_log import (
+    audit_leaf_object,
+    log_origin,
+    ordered_events,
+)
 from app.services.signing import get_or_create_user_key
 
 router = APIRouter(tags=["assurance"])
@@ -680,6 +687,168 @@ def approvals(
         )
         for a in rows
     ]
+
+
+@router.get("/approvals/{approval_id}/proof-bundle")
+def approval_proof_bundle(
+    approval_id: str,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Emit a portable, signed proof bundle for one recorded decision.
+
+    The frozen run snapshot supplies the contract version and the attested
+    evidence, not current rows, so a later contract revision cannot change
+    what the bundle says was used. The decision audit event is the Merkle
+    leaf, and the checkpoint is signed with the same key that signed the
+    approval.
+    """
+    approval = db.get(Approval, approval_id)
+    if approval is None:
+        raise HTTPException(404, "Approval not found")
+    run = db.get(ReconciliationRun, approval.run_id)
+    if run is None:
+        raise HTTPException(404, "Approval run not found")
+    scope(db, user, run.org_id, run.site_id)
+    if not _trusted(run):
+        raise HTTPException(409, "Legacy or incomplete provenance is quarantined")
+    if not approval.signer_key_id:
+        raise HTTPException(409, "Approval has no signing key")
+    signer = db.get(UserSigningKey, approval.signer_key_id)
+    if signer is None or signer.revoked_at is not None:
+        raise HTTPException(409, "Approval signing key is missing or revoked")
+
+    snapshot = json.loads(run.input_snapshot)
+    line_snapshot = next(
+        (
+            entry
+            for entry in snapshot.get("lines", [])
+            if entry["invoice_line"]["id"] == approval.invoice_line_id
+        ),
+        None,
+    )
+    if line_snapshot is None:
+        raise HTTPException(409, "Line is not in the frozen run snapshot")
+    result = (
+        db.query(ReconciliationLineResult)
+        .filter_by(run_id=run.id, invoice_line_id=approval.invoice_line_id)
+        .first()
+    )
+    invoice = db.get(Invoice, run.invoice_id)
+    line = db.get(InvoiceLine, approval.invoice_line_id)
+    if result is None or invoice is None or line is None:
+        raise HTTPException(409, "Approval is not linked to a complete result")
+
+    contract = line_snapshot.get("contract") or {}
+    rate_line = next(
+        (
+            rate
+            for rate in contract.get("rates", [])
+            if rate.get("work_code") == line.work_code and rate.get("unit") == line.unit
+        ),
+        None,
+    )
+    findings = [
+        fields(finding, "rule_code", "severity", "message", "quantified_amount")
+        for finding in db.query(Finding)
+        .filter_by(run_id=run.id, invoice_line_id=line.id)
+        .order_by(Finding.id)
+        .all()
+    ]
+    origin = log_origin(run.org_id, run.site_id)
+    approved_amount = approval.amount if approval.decision == "approved" else Decimal(0)
+    payload = {
+        "assurance": {
+            "product": "MineAssure",
+            "origin": origin,
+            "generated_at": iso_timestamp(datetime.now(UTC)),
+        },
+        "invoice": {
+            "invoice_id": invoice.id,
+            "supplier_invoice_no": invoice.supplier_invoice_no,
+            "contractor_id": invoice.contractor_id,
+            "currency": invoice.currency,
+            "line": {
+                "invoice_line_id": line.id,
+                "work_code": line.work_code,
+                "work_reference": line.work_reference,
+                "service_date": fields(line, "service_date")["service_date"],
+                "quantity": str(line.quantity),
+                "unit": line.unit,
+                "unit_price": str(line.unit_price),
+            },
+        },
+        "contract": {
+            "contract_id": invoice.contract_id,
+            "contract_version_id": contract.get("id"),
+            "status": "approved",
+            "currency": contract.get("currency"),
+            "effective_from": contract.get("effective_from"),
+            "effective_to": contract.get("effective_to"),
+            "rate_line": {
+                "work_code": rate_line.get("work_code"),
+                "unit": rate_line.get("unit"),
+                "rate": str(rate_line.get("rate")),
+                "cap_hours": (
+                    str(rate_line.get("cap_hours"))
+                    if rate_line.get("cap_hours") is not None
+                    else None
+                ),
+            }
+            if rate_line
+            else None,
+        },
+        "evidence": {
+            "verified_quantity": line_snapshot.get("allocated_quantity"),
+            "work_records": line_snapshot.get("evidence", []),
+        },
+        "calculation": {
+            "invoiced_amount": str(result.invoiced_amount),
+            "supported_amount": str(result.supported_amount),
+            "unverified_amount": str(result.unverified_amount),
+            "quantified_variance": str(result.quantified_variance),
+            "approved_amount": str(approved_amount),
+            "findings": findings,
+            "rule_set_version": run.rule_set_version,
+        },
+        "decision": {
+            "approval_id": approval.id,
+            "decision": approval.decision,
+            "amount": str(approval.amount),
+            "reason": approval.reason,
+            "approver_id": approval.approver_id,
+            "run_id": run.id,
+            "run_version": approval.version,
+            "decided_at": (
+                iso_timestamp(approval.created_at) if approval.created_at else None
+            ),
+            "attestation_hash": approval.attestation_hash,
+        },
+    }
+
+    events = ordered_events(db, run.org_id, run.site_id)
+    decision_index = None
+    for index, event in enumerate(events):
+        if event.action != "line." + approval.decision or event.entity_id != run.id:
+            continue
+        try:
+            detail = json.loads(event.new_value or "{}")
+        except ValueError:
+            continue
+        if detail.get("approval_id") == approval.id:
+            decision_index = index
+            break
+    if decision_index is None:
+        raise HTTPException(409, "Decision audit event not found for this approval")
+
+    built = build_proof_bundle(
+        payload=payload,
+        audit_entries=[audit_leaf_object(event) for event in events],
+        decision_index=decision_index,
+        private_key=load_private_key(signer.encrypted_private_key),
+        origin=origin,
+    )
+    return built.bundle
 
 
 def _reversal_out(reversal):
