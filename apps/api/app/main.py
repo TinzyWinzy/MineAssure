@@ -9,13 +9,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app.config import settings
 from app.db import engine
+from app.metrics import metrics as http_metrics
 from app.problem_details import problem
 from app.routers.admin import router as admin_router
 from app.routers.assurance_memory import router as assurance_memory_router
@@ -178,8 +179,6 @@ _rate_buckets: dict[str, deque] = defaultdict(deque)
 _RATE_LIMIT = 300
 _RATE_WINDOW = 60
 
-_metrics: dict[str, int] = defaultdict(int)
-
 
 @app.middleware("http")
 async def request_size_limit(request: Request, call_next):
@@ -209,7 +208,13 @@ async def structured_logging(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
     duration_ms = round((time.perf_counter() - start) * 1000, 2)
-    _metrics[f"{request.method} {response.status_code}"] += 1
+    route = request.scope.get("route")
+    http_metrics.observe(
+        request.method,
+        getattr(route, "path", None) or "unmatched",
+        response.status_code,
+        duration_ms / 1000,
+    )
     logger.info(
         json.dumps(
             {
@@ -226,7 +231,10 @@ async def structured_logging(request: Request, call_next):
 
 @app.get("/metrics")
 def metrics():
-    return {"counts": dict(_metrics)}
+    return PlainTextResponse(
+        http_metrics.render(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 @app.exception_handler(HTTPException)
@@ -263,6 +271,17 @@ async def validation_error(request, exc):
         request=request,
         errors=errors,
     )
+
+
+@app.exception_handler(Exception)
+async def unhandled_error(request, exc):
+    # Log the traceback with the request id, return nothing internal.
+    logger.exception(
+        "unhandled error request_id=%s path=%s",
+        getattr(request.state, "request_id", None),
+        request.url.path,
+    )
+    return problem(500, request=request)
 
 
 @app.get("/health")

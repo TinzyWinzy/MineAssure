@@ -64,8 +64,8 @@ GATES = [
     ),
     (
         "Observability and retention",
-        "open",
-        "metrics endpoint only, no monitoring, alerting, retention or SLA",
+        "partial",
+        "Prometheus metrics, unhandled error envelope, 90 day job retention, no external monitoring, paging or SLA",
     ),
     ("Independent security review", "open", "not commissioned"),
     (

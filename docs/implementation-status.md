@@ -470,3 +470,19 @@ Still open. Tax, minimums, standby, escalation, aggregate caps and foreign excha
 | Production readiness meter | **50 percent**, 7 done, 4 partial, 7 open of 18 gates |
 
 The benchmark recommendation is illustrative of the mechanic, not evidence about a real rule, because the seeded outcomes are synthetic and evenly rejected. Real measurement needs real investigations.
+
+## Observability and retention (14 December 2026)
+
+- `/metrics` now serves the Prometheus text exposition format from `apps/api/app/metrics.py`, with request counters by method, route and status, and a latency histogram. Labels use the matched route template, never the raw path, so cardinality cannot be grown by a client. The previous JSON counters were replaced.
+- Added a global exception handler. An unhandled error is logged with a traceback and request id, and the client receives an RFC 9457 500 with no internal detail.
+- Added `app/services/retention.py` and `scripts/retention.py`, dry run by default, which deletes only completed job runs past their window. Failed and dead-letter jobs are kept as failure evidence, and audit events are never pruned because deleting one would invalidate every later Merkle checkpoint.
+- Added `docs/observability.md` with proposed SLOs, the alert rules a deployment should wire, and the retention table.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **458 passed**, 16.85 s, one upstream Starlette/httpx warning. |
+| New metrics and retention tests | 8, covering cumulative histogram buckets, label escaping, bounded route labels, the text endpoint, the error envelope without internals, and retention that spares recent, failed, dead-letter and queued jobs plus audit events. |
+| OpenAPI, generated TypeScript client, web build, lint and format | Regenerated and clean. |
+| Production readiness meter | **53 percent**, 7 done, 5 partial, 6 open of 18 gates. |
+
+Still open. No external monitoring, paging, tracing or log aggregation is configured, and no SLA or recovery objective is agreed.
