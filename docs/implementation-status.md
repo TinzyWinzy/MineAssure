@@ -352,3 +352,17 @@ Not established. No server endpoint emits a bundle from a live export yet, the g
 | `npm run build`, `npm run format:check` | Passed. |
 
 Still open. The payload does not carry the authorization chain. Historical key status at the checkpoint time is not supported. No third party has adopted the format.
+
+## Authorization context in the proof bundle (14 December 2026)
+
+- Approval audit events now record the actor role, the effective roles for the organisation and site, and that scope, at decision time. `effective_roles` applies the same null-site rule as authorization.
+- The bundle copies that record into `decision.authorization` with the source event id. It is read from the signed event and never reconstructed from current membership, because a later role change would otherwise rewrite history. Approvals made before this change report `included` as false.
+- The verifier surfaces the included flag and role, and rejects an authorization marked included without a role. Its stated limit is now narrower and still honest, it does not prove the recorded role was true or checked against an independent identity provider.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **406 passed**, 28.23 s, one upstream Starlette/httpx warning. |
+| `node packages/proof-bundle/verify.js --vectors packages/proof-bundle/vectors` | **7 of 7 PASS** after vector regeneration. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 79 files formatted. |
+
+Still open. Independent validation of the role against an identity provider needs customer OIDC. Historical key status remains a verifier input. No third party has adopted the format.

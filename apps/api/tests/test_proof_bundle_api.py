@@ -60,6 +60,11 @@ def test_approval_proof_bundle_verifies(client, db, pilot):
     assert decision_event.action == "line.approved"
     assert audit_leaf(decision_event) == b64url_decode(bundle["proof"]["leaf"])
     assert bundle["payload"]["decision"]["run_id"] == run["id"]
+    authorization = bundle["payload"]["decision"]["authorization"]
+    assert authorization["included"] is True
+    assert authorization["actor_role"] == "finance_approver"
+    assert "finance_approver" in authorization["effective_roles"]
+    assert authorization["source_event_id"] == decision_event.id
 
 
 def test_proof_bundle_is_scoped_and_requires_auth(client, db, pilot):

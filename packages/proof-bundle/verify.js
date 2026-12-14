@@ -28,7 +28,7 @@ export class VerificationError extends Error {
 
 const NOT_PROVEN = [
   'the underlying evidence is true',
-  'the approver held the claimed role or authority',
+  'the recorded authorization role was true or checked against an independent identity provider',
   'the contract version was legally effective',
   'the signing key belongs to the person or organisation named',
 ]
@@ -267,12 +267,23 @@ export async function verifyProofBundle(bundle, options) {
   if (decision.decision === 'approved' && scaled(decision.amount) !== approved) {
     throw new VerificationError('DECISION_MISMATCH', 'decision amount differs from calculation')
   }
+  const authorization = decision.authorization || {}
+  if (authorization.included && typeof authorization.actor_role !== 'string') {
+    throw new VerificationError(
+      'AUTHORIZATION_INVALID',
+      'authorization is marked included but carries no role'
+    )
+  }
   checks.arithmetic = true
 
   return {
     valid: true,
     bundleVersion: bundle.bundle_version,
     approvedAmount: calculation.approved_amount,
+    authorization: {
+      included: Boolean(authorization.included),
+      actorRole: authorization.actor_role ?? null,
+    },
     checks,
     doesNotProve: NOT_PROVEN,
   }

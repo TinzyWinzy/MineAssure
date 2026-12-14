@@ -107,6 +107,14 @@ def golden_payload(decision_hash: str) -> dict:
             "run_version": 1,
             "decided_at": "2026-12-14T08:59:30.000Z",
             "attestation_hash": decision_hash,
+            "authorization": {
+                "included": True,
+                "actor_role": "finance_approver",
+                "effective_roles": ["finance_approver"],
+                "org_id": "org-demo",
+                "site_id": "site-1",
+                "source_event_id": "event-0007",
+            },
         },
     }
 

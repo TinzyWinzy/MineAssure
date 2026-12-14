@@ -6,7 +6,7 @@ from contextvars import ContextVar
 
 from fastapi import HTTPException
 
-from app.auth import authorize
+from app.auth import authorize, memberships_of
 from app.db import set_tenant_context
 from app.models import AuditEvent, Site
 
@@ -40,6 +40,26 @@ def entity_scope(db, user, entity, *roles):
         raise HTTPException(404, "Record not found")
     scope(db, user, entity.org_id, entity.site_id, *roles)
     return entity
+
+
+def effective_roles(user, org_id: str, site_id: str | None) -> list[str]:
+    """Roles the user currently holds for one organisation and site.
+
+    Used to record the authorization context at decision time. A
+    membership with a null site applies to every site in the organisation,
+    which is the same rule ``authorize`` applies.
+    """
+    return sorted(
+        {
+            membership["role"]
+            for membership in memberships_of(user)
+            if membership["org_id"] == org_id
+            and (
+                membership.get("site_id") is None
+                or membership.get("site_id") == site_id
+            )
+        }
+    )
 
 
 def audit(db, user, entity, action, details=None, entity_type=None):

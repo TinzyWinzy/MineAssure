@@ -46,7 +46,7 @@ from app.models import (
 )
 from app.proof_bundle import build_proof_bundle, iso_timestamp
 from app.routers.domain import Scoped, StrictModel, Text, invoice_row, utc
-from app.services.access import audit, entity_scope, fields, scope
+from app.services.access import audit, effective_roles, entity_scope, fields, scope
 from app.services.allocation import allocated_quantity, reserve_allocation
 from app.services.audit_log import (
     audit_leaf_object,
@@ -645,6 +645,15 @@ def create_approval(
             "amount": str(body.amount),
             "reason": body.reason,
             "version": body.run_version,
+            # Record the authorization context now, at decision time.
+            # Membership can change later, so a reconstruction would not
+            # describe what was checked when the decision was made.
+            "authorization": {
+                "actor_role": "finance_approver",
+                "effective_roles": effective_roles(user, run.org_id, run.site_id),
+                "org_id": run.org_id,
+                "site_id": run.site_id,
+            },
         },
     )
     db.commit()
@@ -828,6 +837,8 @@ def approval_proof_bundle(
 
     events = ordered_events(db, run.org_id, run.site_id)
     decision_index = None
+    decision_event = None
+    decision_detail: dict = {}
     for index, event in enumerate(events):
         if event.action != "line." + approval.decision or event.entity_id != run.id:
             continue
@@ -837,9 +848,24 @@ def approval_proof_bundle(
             continue
         if detail.get("approval_id") == approval.id:
             decision_index = index
+            decision_event = event
+            decision_detail = detail
             break
     if decision_index is None:
         raise HTTPException(409, "Decision audit event not found for this approval")
+
+    # The authorization context is copied from the signed audit event that
+    # recorded the decision. Older approvals have none, and then the bundle
+    # says so instead of reconstructing a role from current membership.
+    authorization = decision_detail.get("authorization") or {}
+    payload["decision"]["authorization"] = {
+        "included": bool(authorization),
+        "actor_role": authorization.get("actor_role"),
+        "effective_roles": authorization.get("effective_roles", []),
+        "org_id": authorization.get("org_id"),
+        "site_id": authorization.get("site_id"),
+        "source_event_id": decision_event.id,
+    }
 
     built = build_proof_bundle(
         payload=payload,

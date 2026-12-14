@@ -25,7 +25,7 @@ The payload carries the frozen records.
 - `contract`, the contract and the exact approved version and rate line that was effective.
 - `evidence`, the verified quantity and the attested work records with their attester.
 - `calculation`, invoiced, supported, unverified, quantified variance and approved amounts, the findings and the rule set version.
-- `decision`, the approval id, the decision, amount, reason, approver, run and version, time and attestation hash.
+- `decision`, the approval id, the decision, amount, reason, approver, run and version, time, attestation hash, and the authorization context when it was recorded at decision time.
 
 All money and quantities are decimal strings. A JSON number is a double and must not carry financial values.
 
@@ -72,7 +72,7 @@ Success returns the approved amount, the checks performed and an explicit list o
 The bundle proves that the payload was signed by the holder of a trusted key and that the decision is in the signed log. It does not prove the following, and a verifier must say so.
 
 - That the evidence is true or was independently attested in reality.
-- That the approver held the role or authority the payload names. The authorization chain is not carried in version 1.0.
+- That the recorded authorization role was true or was checked against an independent identity provider. The role is carried from the signed audit event when the server recorded it, and an approval from before that record reports `authorization.included` as false. The bundle makes the claim tamper-evident, it does not make it independently true.
 - That the contract was legally effective.
 - That the signing key belongs to the person or organisation named.
 
@@ -87,9 +87,16 @@ Revocation is expressed by a `revoked_at` member on a JWKS key. Its presence rej
 - The invoice, line, four-number result, findings and decision come from persisted rows.
 - The contract version, rate line and attested evidence come from the frozen run snapshot, whose hash is verified before the bundle is built. A later contract revision cannot change what the bundle says was used.
 - The Merkle log is the tenant and site audit history, and the leaf is the audit event that recorded the approval.
+- The authorization context is copied from that signed audit event, never reconstructed from current membership.
 - The payload and checkpoint are signed with the same key that signed the approval, and its public key is published at `GET /signing/keys/{user_id}/jwks`.
 
 The endpoint refuses an untrusted run, a missing or revoked signing key, a line absent from the snapshot and a missing decision event, with 409 rather than emitting a weaker bundle.
+
+## Authorization context
+
+Approval decisions record the actor's role, their effective roles for the organisation and site, and that scope in the audit event. The bundle copies this into `decision.authorization` with the source event id. It is read from the signed event, never reconstructed from current membership, because a later role change would otherwise rewrite history.
+
+`included` is true only when the record exists. For approvals made before it existed it is false, and the verifier reports that instead of implying authority. Even when it is true, the verifier's result says the role was recorded, not independently proven.
 
 ## Conformance vectors
 
@@ -117,6 +124,6 @@ The acceptance test is that a person who has never seen the MineAssure repositor
 
 ## Not included in version 1.0
 
-- Authorization claims in the payload.
+- Independent validation of the recorded authorization role against an external identity provider.
 - Historical key status at the checkpoint time.
 - A registry or governance body for the format. It is a specification candidate, not a standard.
