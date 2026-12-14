@@ -2,7 +2,7 @@
 
 For pilot users of the synthetic demonstration, an AP analyst, operations verifier, finance approver, auditor or tenant administrator. Every record shown is synthetic. Amounts are illustrative, not a customer result.
 
-The screenshots date from 27 October 2026, the first committed interface. The product has moved on since, so a screen may show an older rule set version or lack a newer screen such as disputes, audit checkpoints or document intake. Where a screenshot and the current behaviour differ, the running application and `docs/openapi.json` are the authority, not this guidebook.
+All screenshots were captured from the running application on 14 December 2026 against the seeded demonstration data. Regenerate them with `npx playwright test tests/screenshots.spec.ts` from `apps/web` after `scripts/reset-demo.py --yes`. Where a screenshot and the running behaviour differ, the application and `docs/openapi.json` are the authority, not this guidebook.
 
 ## What MineAssure does
 
@@ -39,49 +39,95 @@ In the demonstration fixture, 160 hours invoiced at 250 dollars is 40,000 dollar
 
 ### Sign in
 
-![Sign in screen](screenshots/login-desktop.png)
+![Sign in](screenshots/login-desktop.png)
 
 The sign in card takes an email address and a password. Demonstration accounts use password `demo` and the seeded emails from the README, for example `ap@demo.local`. Development login is refused outside an explicit development or bounded demonstration configuration, so a production deployment has no password shortcut.
+
+![Sign in on a phone](screenshots/login-mobile.png)
+
+The same card at a phone viewport.
 
 ### The workspace
 
 ![Workspace overview](screenshots/overview-desktop.png)
 
-The overview is the assurance chain in one place. The top row carries the four totals for the selected site. The invoice workbench lists the current assessment per invoice, so an invoice appears once, not once per run. The right panel explains the chain, from effective contract terms and hourly rates, to eligible amount review, to proof before approval. The left navigation reaches Contracts, Invoices, Exceptions, Approvals, Exports, Audit and Settings, and each screen is scoped to one organisation and site.
+The overview is the assurance chain in one place. The top row carries the four totals for the selected site. The invoice workbench lists the current assessment per invoice, so an invoice appears once, not once per run. The right panel explains the chain, from effective contract terms and hourly rates, to eligible amount review, to proof before approval.
+
+![Workspace on a phone](screenshots/overview-mobile.png)
+
+The same workspace on a phone, which matters for site staff away from a desk.
+
+### Invoices
+
+![Invoice register](screenshots/invoices-desktop.png)
+
+Every invoice for the site with its contractor, status and invoiced total. Details and edit actions open the record, and the same screen is where a new invoice is added or imported.
 
 ### Reviewing one invoice
 
 ![Invoice review](screenshots/invoice-desktop.png)
 
-The invoice review screen shows the submitted line, the invoice rate and the invoiced amount, the work reference and the service date. The evidence panel below is the heart of the product. It names the rule set and run version, shows provisionally supported, unverified and variance, and labels each block with its meaning, the submitted invoice, the independent work record, and what still requires further evidence. The action row offers the reconciliation run and the link to the full calculation and source references.
+The review screen shows the submitted line, the invoice rate and amount, the work reference and the service date. The evidence panel is the heart of the product. It names the rule set and run version, shows provisionally supported, unverified and variance, and labels each block with its meaning, the submitted invoice, the independent work record, and what still requires further evidence. The action row runs reconciliation and opens the full calculation with source references.
+
+![Invoice review as finance](screenshots/invoice-finance-desktop.png)
+
+The same invoice seen by a finance approver, where the approval controls appear only for an eligible amount and never above the supported total.
 
 Read it in this order. First, is the evidence present and independent. Second, do the rates match an approved effective contract version. Third, are the quantities attested. Only then does the amount mean anything.
 
 ### Importing files
 
-![Files workspace and ingestion outcomes](screenshots/file-ingestion-outcomes.png)
+![Files workspace](screenshots/files-desktop.png)
 
-The Files workspace processes input files, validates their associations and offers the ingestion output for download. A staged file is not yet data. It is previewed with its detected headers, then a human maps each required field to a source column, then validation parses every row into typed fields. Rows that fail are rejected with the row number and field, and an atomic commit creates records only from the rows that passed. The original file, its checksum and the processed and error outputs remain available for audit, and a tenant administrator can purge the original bytes while the checksum and lineage remain.
+The Files workspace processes input files, validates their associations and offers the ingestion output for download. A staged file is not yet data. It is previewed with its detected headers, a human maps each required field to a source column, validation parses every row into typed fields, and an atomic commit creates records only from rows that passed. The original file, its checksum and the processed and error outputs remain for audit, and a tenant administrator can purge the original bytes while the checksum and lineage remain.
 
-An XLSX or CSV that arrives from a company is never trusted as typed input. The mapping step is where the right numbers are connected to the right fields, and validation is where the wrong ones are stopped before they reach the engine.
+A spreadsheet from a company is never trusted as typed input. Mapping connects the right numbers to the right fields, and validation stops the wrong ones before they reach the engine. PDF and image documents enter through the same path after a fail-closed quarantine gate, with PDF text extraction or OCR producing the table that is mapped. See `docs/document-intake.md`.
 
-### Waiting for the background assessment
+### Exceptions and disputes
 
-![Assessment queued](screenshots/native-invoice-desktop.png)
+![Exceptions](screenshots/exceptions-desktop.png)
 
-Reconciliation runs as a durable background job. The screen states that the assessment is queued and that the worker will process it. The run is scoped, claimed once, retried a bounded number of times and recorded, so a slow job and a stuck job are distinguishable.
+Exceptions is the queue of findings that need a person. A finding opens a case, and a case carries comments and linked records.
 
-### Approval
+![Disputes](screenshots/disputes-desktop.png)
 
-![Partially approved](screenshots/native-approved-desktop.png)
+Disputes records a contractor disagreement against one invoice line and keeps the register. It states plainly that it does not change an approved amount. AP can move a dispute to review, and finance alone resolves, escalates or withdraws it, with a reason required.
 
-After a decision the screen reads partially approved, and the run version has advanced. An approval is an immutable snapshot, bound to the run version and the amount. A stale version cannot be approved, and an approval can never exceed the supported amount while any unverified portion remains. The export carries the approved decision, not a live recalculation.
+### Approvals and exports
 
-### On a phone
+![Approvals](screenshots/approvals-desktop.png)
 
-![Mobile overview](screenshots/native-overview-mobile.png)
+The decision history records every immutable approval and its snapshot, run version, amount and reason.
 
-The same workspace at a phone viewport, which matters for site staff away from a desk.
+![Exports](screenshots/exports-desktop.png)
+
+Exports lists the batches of approved decisions. An export is idempotent, hashed, scoped to its creator, and repeats the frozen decision rather than a live recalculation.
+
+### Audit
+
+![Audit](screenshots/audit-desktop.png)
+
+The audit trail is append-only, searchable, and lists each event with its action, actor, time and entity id. An auditor or tenant administrator can also sign a Merkle checkpoint of the log through the API and prove that a specific event is included without exposing the rest. The tree, the signed checkpoint and the inclusion and consistency proofs use RFC 9162, RFC 8785 and RFC 7515.
+
+### Contracts, contractors and evidence
+
+![Contracts](screenshots/contracts-desktop.png)
+
+Contracts holds terms, rate lines and immutable versions. A revision is drafted and approved, never edited in place, and reconciliation selects the version effective on the service date.
+
+![Contractors](screenshots/contractors-desktop.png)
+
+The contractor register for the site.
+
+![Evidence](screenshots/evidence-desktop.png)
+
+Evidence records the work claimed by the contractor, and an operations verifier attests it independently. Unattested evidence supports nothing.
+
+### Settings
+
+![Settings](screenshots/settings-desktop.png)
+
+Settings covers your identity, the sites you can reach and the pilot boundaries. An administrator provisions sites and users here, and a revoked grant takes effect on the next request rather than at token expiry.
 
 ## Common tasks
 
@@ -90,8 +136,8 @@ The same workspace at a phone viewport, which matters for site staff away from a
 3. **Investigate.** A finding or exception opens a case. Record comments and link the evidence you checked.
 4. **Approve.** A finance approver decides an eligible amount. The reason, amount and run version are frozen with the decision.
 5. **Export.** Create an export batch for a run. It is idempotent, hashed and downloadable only within the scope that created it.
-6. **Dispute.** AP records a contractor dispute against a line, finance alone resolves, escalates or withdraws it, and the resolution never changes an approved amount by itself.
-7. **Audit.** The Audit screen lists append-only events. A tenant administrator or auditor can also sign a Merkle checkpoint of the audit log and prove a specific event is included without exposing the rest.
+6. **Dispute.** AP records a contractor dispute against a line. Finance resolves it, and the resolution never changes an approved amount by itself.
+7. **Audit.** Review the append-only events, and pin a signed checkpoint if you need cryptographic proof of the log state.
 
 ## What the pilot does not do
 
