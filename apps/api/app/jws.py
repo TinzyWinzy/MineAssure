@@ -75,9 +75,16 @@ def _der_signature_to_raw(der: bytes) -> bytes:
     return r.to_bytes(32, "big") + s.to_bytes(32, "big")
 
 
-def sign_jws(payload: bytes, private_key: EllipticCurvePrivateKey) -> str:
-    """Compact JWS with an ES256 signature."""
-    header = b64url(json.dumps({"alg": "ES256"}, separators=(",", ":")).encode())
+def sign_jws(
+    payload: bytes,
+    private_key: EllipticCurvePrivateKey,
+    kid: str | None = None,
+) -> str:
+    """Compact JWS with an ES256 signature and an optional key id."""
+    header_fields = {"alg": "ES256"}
+    if kid:
+        header_fields["kid"] = kid
+    header = b64url(json.dumps(header_fields, separators=(",", ":")).encode())
     signing_input = f"{header}.{b64url(payload)}"
     der = private_key.sign(signing_input.encode("ascii"), ec.ECDSA(hashes.SHA256()))
     return f"{signing_input}.{b64url(_der_signature_to_raw(der))}"

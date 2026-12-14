@@ -322,3 +322,19 @@ Still open. The generated TypeScript client from OpenAPI is the next approved sl
 - Hosted verification after the fix. API /health returned 200 with environment production, /ready returned 200 ready. Web returned 200. A demo login as `admin@demo.local` succeeded and the dashboard reproduced invoiced **47200**, supported **34800**, unverified **7200** and quantified variance **5200**, matching the previously recorded demonstration.
 
 This is the synthetic demonstration host. It is not a production release for customer data, and the release gates in the threat model still apply.
+
+## Portable proof bundle v1 (14 December 2026)
+
+- Added a versioned proof bundle that freezes one assurance decision with its invoice, contract version, attested evidence, four-number calculation and human decision, and proves the decision is a leaf of a signed RFC 9162 Merkle checkpoint. Specification at `docs/proof-bundle.md`, schema at `packages/proof-bundle/schema.json`, generator at `apps/api/app/proof_bundle.py`.
+- The verifier is `packages/proof-bundle/verify.js`, dependency free, importing nothing from the application, and running unchanged in Node and in a browser. It uses WebCrypto for SHA-256 and ES256, RFC 8785 canonicalization, and the RFC 9162 inclusion algorithm. Trust enters only through a verifier-supplied JWKS, and a revoked key is rejected.
+- Seven conformance vectors in `packages/proof-bundle/vectors`, a valid bundle, a tampered approved amount, a swapped contract version, a corrupted inclusion path, a revoked key, an expired checkpoint and an untrusted key. Regenerate with `scripts/build-proof-vectors.py`.
+- The verifier states on every success what it does not prove, that the evidence is true, that the approver had authority, that the contract was effective, or that the key belongs to the named party.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `node packages/proof-bundle/verify.js --vectors packages/proof-bundle/vectors` | **7 of 7 PASS**, each vector produced its expected outcome. |
+| Browser verifier through Playwright against a served `index.html` | Valid vector returned `valid true` with approved amount `30000.00`, tampered vector returned `PAYLOAD_MISMATCH`. |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **404 passed**, 33.31 s, one upstream Starlette/httpx warning. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean. |
+
+Not established. No server endpoint emits a bundle from a live export yet, the generator is a library function. The payload does not carry the authorization chain, so the verifier cannot and does not claim the approver had authority. No third party has adopted the format and it is a specification candidate, not a standard.

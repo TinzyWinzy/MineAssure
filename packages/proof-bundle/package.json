@@ -1,0 +1,7 @@
+{
+  "name": "@mineassure/proof-bundle",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dependency-free verifier for MineAssure proof bundles"
+}

@@ -1,0 +1,125 @@
+{
+  "bundle": {
+    "bundle_version": "1.0",
+    "payload": {
+      "assurance": {
+        "generated_at": "2026-12-14T08:59:59.000Z",
+        "origin": "mineassure/audit/org-demo/site-1",
+        "product": "MineAssure",
+        "synthetic": true
+      },
+      "calculation": {
+        "approved_amount": "30000.00",
+        "findings": [
+          {
+            "rule_code": "R001",
+            "severity": "medium"
+          },
+          {
+            "rule_code": "R002",
+            "severity": "medium"
+          }
+        ],
+        "invoiced_amount": "40000.00",
+        "quantified_variance": "5200.00",
+        "rule_set_version": "pilot-1.2",
+        "supported_amount": "34800.00",
+        "unverified_amount": "0.00"
+      },
+      "contract": {
+        "contract_id": "contract-1",
+        "contract_version_id": "cv-other",
+        "currency": "USD",
+        "effective_from": "2026-01-01T00:00:00.000Z",
+        "effective_to": null,
+        "rate_line": {
+          "cap_hours": null,
+          "rate": "240",
+          "unit": "hour",
+          "work_code": "EQ-HIRE"
+        },
+        "status": "approved"
+      },
+      "decision": {
+        "amount": "30000.00",
+        "approval_id": "approval-demo-a",
+        "approver_id": "user-finance-approver",
+        "attestation_hash": "22b3736748c21cb068e66baf45cf185d107b086c2ba497000d8cd7c5e38585fb",
+        "decided_at": "2026-12-14T08:59:30.000Z",
+        "decision": "approved",
+        "reason": "Independent synthetic review, partial approval",
+        "run_id": "run-demo-a",
+        "run_version": 1
+      },
+      "evidence": {
+        "verified_quantity": "145",
+        "work_records": [
+          {
+            "attested_by": "user-operations-verifier",
+            "quantity": "145",
+            "service_date": "2026-10-10",
+            "status": "attested",
+            "unit": "hour",
+            "work_code": "EQ-HIRE",
+            "work_record_id": "work-demo-a",
+            "work_reference": "SHIFT-1010"
+          }
+        ]
+      },
+      "invoice": {
+        "contractor_id": "ctr-1",
+        "currency": "USD",
+        "invoice_id": "inv-demo-a",
+        "line": {
+          "invoice_line_id": "line-demo-a",
+          "quantity": "160",
+          "service_date": "2026-10-10",
+          "unit": "hour",
+          "unit_price": "250",
+          "work_code": "EQ-HIRE",
+          "work_reference": "SHIFT-1010"
+        },
+        "supplier_invoice_no": "ACME-2026-041"
+      }
+    },
+    "proof": {
+      "audit_path": [
+        "c73ykg9j5pxS0GGORoMX3ZKF9uGes2HZSFz_EXJ8nIg",
+        "peA_T5cYeWMeC6jYL-IrMzLa4F8agWEnXFvEJ7rTd0Q",
+        "1Fovm_8_c37ZPaKAJdhzmcXJXHLZSXMIDwYgHFIVmZM",
+        "r9orPYN61lKEj_jyDfFljvyST2x03JarBGEfRsC9_bc"
+      ],
+      "checkpoint": "eyJhbGciOiJFUzI1NiIsImtpZCI6InFEQ2J6aFEyRlF4X0N1eTNndEwyR25lYmRrYm15Tm5wckc0SlpRTVpXNzgifQ.eyJoYXNoX2FsZyI6IlNIQS0yNTYiLCJsZWFmX2FsZyI6IlJGQzkxNjItU0hBMjU2IiwibGVhZl9lbmNvZGluZyI6IlJGQzg3ODUiLCJvcmlnaW4iOiJtaW5lYXNzdXJlL2F1ZGl0L29yZy1kZW1vL3NpdGUtMSIsInJvb3RfaGFzaCI6Ii1HeEpuTDFyZngzakZ2OC1VNzJEMFA0TXJ2UzFaOW9Yak5mQ08zOVFoNnciLCJ0aW1lc3RhbXAiOiIyMDI2LTEyLTE0VDA5OjAwOjAwLjAwMFoiLCJ0cmVlX3NpemUiOjl9.aO2OLJv9GdxBegcJ5fGkTxjap5cPDimVFJ3cyfWKJgISNGjm1L0ZsSkGsmcD437zLCL6e2zDz04CeJiUvOCt0Q",
+      "leaf": "eyJhY3Rpb24iOiJhcHByb3ZhbC5yZWNvcmRlZCIsImFjdG9yX2lkIjoidXNlci1maW5hbmNlLWFwcHJvdmVyIiwiY3JlYXRlZF9hdCI6IjIwMjYtMTItMTRUMDg6NTY6MDBaIiwiZW50aXR5X2lkIjoiYXBwcm92YWwtZGVtby1hIiwiZW50aXR5X3R5cGUiOiJhcHByb3ZhbHMiLCJpZCI6ImV2ZW50LTAwMDciLCJuZXdfdmFsdWUiOiJ7XCJhbW91bnRcIjogXCIzMDAwMC4wMFwiLCBcImF0dGVzdGF0aW9uX2hhc2hcIjogXCIyMmIzNzM2NzQ4YzIxY2IwNjhlNjZiYWY0NWNmMTg1ZDEwN2IwODZjMmJhNDk3MDAwZDhjZDdjNWUzODU4NWZiXCJ9Iiwib2xkX3ZhbHVlIjpudWxsLCJvcmdfaWQiOiJvcmctZGVtbyIsInJlcXVlc3RfaWQiOiJyZXF1ZXN0LTAwMDciLCJzaXRlX2lkIjoic2l0ZS0xIiwidiI6MX0",
+      "leaf_index": 6
+    },
+    "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6InFEQ2J6aFEyRlF4X0N1eTNndEwyR25lYmRrYm15Tm5wckc0SlpRTVpXNzgifQ.eyJhc3N1cmFuY2UiOnsiZ2VuZXJhdGVkX2F0IjoiMjAyNi0xMi0xNFQwODo1OTo1OS4wMDBaIiwib3JpZ2luIjoibWluZWFzc3VyZS9hdWRpdC9vcmctZGVtby9zaXRlLTEiLCJwcm9kdWN0IjoiTWluZUFzc3VyZSIsInN5bnRoZXRpYyI6dHJ1ZX0sImNhbGN1bGF0aW9uIjp7ImFwcHJvdmVkX2Ftb3VudCI6IjMwMDAwLjAwIiwiZmluZGluZ3MiOlt7InJ1bGVfY29kZSI6IlIwMDEiLCJzZXZlcml0eSI6Im1lZGl1bSJ9LHsicnVsZV9jb2RlIjoiUjAwMiIsInNldmVyaXR5IjoibWVkaXVtIn1dLCJpbnZvaWNlZF9hbW91bnQiOiI0MDAwMC4wMCIsInF1YW50aWZpZWRfdmFyaWFuY2UiOiI1MjAwLjAwIiwicnVsZV9zZXRfdmVyc2lvbiI6InBpbG90LTEuMiIsInN1cHBvcnRlZF9hbW91bnQiOiIzNDgwMC4wMCIsInVudmVyaWZpZWRfYW1vdW50IjoiMC4wMCJ9LCJjb250cmFjdCI6eyJjb250cmFjdF9pZCI6ImNvbnRyYWN0LTEiLCJjb250cmFjdF92ZXJzaW9uX2lkIjoiY3YtZGVtby0xIiwiY3VycmVuY3kiOiJVU0QiLCJlZmZlY3RpdmVfZnJvbSI6IjIwMjYtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImVmZmVjdGl2ZV90byI6bnVsbCwicmF0ZV9saW5lIjp7ImNhcF9ob3VycyI6bnVsbCwicmF0ZSI6IjI0MCIsInVuaXQiOiJob3VyIiwid29ya19jb2RlIjoiRVEtSElSRSJ9LCJzdGF0dXMiOiJhcHByb3ZlZCJ9LCJkZWNpc2lvbiI6eyJhbW91bnQiOiIzMDAwMC4wMCIsImFwcHJvdmFsX2lkIjoiYXBwcm92YWwtZGVtby1hIiwiYXBwcm92ZXJfaWQiOiJ1c2VyLWZpbmFuY2UtYXBwcm92ZXIiLCJhdHRlc3RhdGlvbl9oYXNoIjoiMjJiMzczNjc0OGMyMWNiMDY4ZTY2YmFmNDVjZjE4NWQxMDdiMDg2YzJiYTQ5NzAwMGQ4Y2Q3YzVlMzg1ODVmYiIsImRlY2lkZWRfYXQiOiIyMDI2LTEyLTE0VDA4OjU5OjMwLjAwMFoiLCJkZWNpc2lvbiI6ImFwcHJvdmVkIiwicmVhc29uIjoiSW5kZXBlbmRlbnQgc3ludGhldGljIHJldmlldywgcGFydGlhbCBhcHByb3ZhbCIsInJ1bl9pZCI6InJ1bi1kZW1vLWEiLCJydW5fdmVyc2lvbiI6MX0sImV2aWRlbmNlIjp7InZlcmlmaWVkX3F1YW50aXR5IjoiMTQ1Iiwid29ya19yZWNvcmRzIjpbeyJhdHRlc3RlZF9ieSI6InVzZXItb3BlcmF0aW9ucy12ZXJpZmllciIsInF1YW50aXR5IjoiMTQ1Iiwic2VydmljZV9kYXRlIjoiMjAyNi0xMC0xMCIsInN0YXR1cyI6ImF0dGVzdGVkIiwidW5pdCI6ImhvdXIiLCJ3b3JrX2NvZGUiOiJFUS1ISVJFIiwid29ya19yZWNvcmRfaWQiOiJ3b3JrLWRlbW8tYSIsIndvcmtfcmVmZXJlbmNlIjoiU0hJRlQtMTAxMCJ9XX0sImludm9pY2UiOnsiY29udHJhY3Rvcl9pZCI6ImN0ci0xIiwiY3VycmVuY3kiOiJVU0QiLCJpbnZvaWNlX2lkIjoiaW52LWRlbW8tYSIsImxpbmUiOnsiaW52b2ljZV9saW5lX2lkIjoibGluZS1kZW1vLWEiLCJxdWFudGl0eSI6IjE2MCIsInNlcnZpY2VfZGF0ZSI6IjIwMjYtMTAtMTAiLCJ1bml0IjoiaG91ciIsInVuaXRfcHJpY2UiOiIyNTAiLCJ3b3JrX2NvZGUiOiJFUS1ISVJFIiwid29ya19yZWZlcmVuY2UiOiJTSElGVC0xMDEwIn0sInN1cHBsaWVyX2ludm9pY2Vfbm8iOiJBQ01FLTIwMjYtMDQxIn19.mIXJgnxjCZIIljeWcW6UNmt1YVggUDuRFnplGVpWYz3EHnXYVfUC7izMbbuUlE-xOTu1HxvchdQPbmtl80V5vQ",
+    "signer": {
+      "jwk": {
+        "crv": "P-256",
+        "kty": "EC",
+        "x": "h0uBhZ4VMjC0VULW_W2z755ysWSUPuvD4H-VFqsGtsY",
+        "y": "mxxrl2aHoUNeNUpY8NZVyIXhD1Qi55m7MNHlbJwc6Ik"
+      },
+      "kid": "qDCbzhQ2FQx_Cuy3gtL2GnebdkbmyNnprG4JZQMZW78"
+    }
+  },
+  "description": "The contract version was swapped after signing.",
+  "expected": "PAYLOAD_MISMATCH",
+  "jwks": {
+    "keys": [
+      {
+        "alg": "ES256",
+        "crv": "P-256",
+        "kid": "qDCbzhQ2FQx_Cuy3gtL2GnebdkbmyNnprG4JZQMZW78",
+        "kty": "EC",
+        "use": "sig",
+        "x": "h0uBhZ4VMjC0VULW_W2z755ysWSUPuvD4H-VFqsGtsY",
+        "y": "mxxrl2aHoUNeNUpY8NZVyIXhD1Qi55m7MNHlbJwc6Ik"
+      }
+    ]
+  },
+  "max_checkpoint_age_seconds": 300,
+  "name": "03-wrong-contract-version",
+  "now": "2026-12-14T09:01:00Z"
+}

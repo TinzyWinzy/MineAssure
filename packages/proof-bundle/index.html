@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MineAssure proof bundle verifier</title>
+    <style>
+      body { font-family: 'Segoe UI', Arial, sans-serif; margin: 2rem auto; max-width: 52rem; color: #1b1b1b; }
+      h1 { color: #0f766e; }
+      fieldset { border: 1px solid #cfcfcf; border-radius: 6px; margin: 1rem 0; }
+      label { display: block; margin: 0.5rem 0; }
+      button { padding: 0.5rem 1.2rem; border-radius: 6px; border: 1px solid #0f766e; background: #0f766e; color: white; cursor: pointer; }
+      pre { background: #f6f8f8; padding: 1rem; border-radius: 6px; overflow: auto; }
+      .hint { color: #555; font-size: 0.9rem; }
+    </style>
+  </head>
+  <body>
+    <h1>MineAssure proof bundle verifier</h1>
+    <p class="hint">
+      Runs entirely in this page. Nothing is uploaded. The trusted JWKS is what you supply here,
+      not the key inside the bundle.
+    </p>
+    <fieldset>
+      <legend>Inputs</legend>
+      <label>Proof bundle JSON <input type="file" id="bundle" accept=".json" /></label>
+      <label>Trusted JWKS JSON <input type="file" id="jwks" accept=".json" /></label>
+      <label>Verification time, ISO, empty for now <input type="text" id="now" placeholder="2026-12-14T09:01:00Z" /></label>
+      <label>Checkpoint maximum age, seconds <input type="number" id="age" value="300" /></label>
+      <button id="verify" type="button">Verify</button>
+    </fieldset>
+    <h2>Result</h2>
+    <pre id="output">Choose a bundle and a JWKS, then verify.</pre>
+    <script type="module">
+      import { verifyProofBundle } from './verify.js'
+
+      const read = async (input) => {
+        const file = input.files?.[0]
+        return file ? JSON.parse(await file.text()) : null
+      }
+
+      document.getElementById('verify').addEventListener('click', async () => {
+        const output = document.getElementById('output')
+        try {
+          const bundle = await read(document.getElementById('bundle'))
+          const jwks = await read(document.getElementById('jwks'))
+          if (!bundle || !jwks) throw new Error('Choose both files first')
+          const options = {
+            jwks,
+            maxCheckpointAgeSeconds: Number(document.getElementById('age').value),
+          }
+          const nowText = document.getElementById('now').value.trim()
+          if (nowText) options.now = new Date(nowText)
+          const result = await verifyProofBundle(bundle, options)
+          output.textContent = JSON.stringify(result, null, 2)
+        } catch (error) {
+          output.textContent = `${error.code || 'ERROR'} ${error.message}`
+        }
+      })
+    </script>
+  </body>
+</html>

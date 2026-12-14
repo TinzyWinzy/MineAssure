@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mineassure.example/schemas/proof-bundle-1.0.json",
+  "title": "MineAssure proof bundle 1.0",
+  "description": "One signed assurance decision with a Merkle inclusion proof. Amounts and quantities are decimal strings to avoid floating point loss.",
+  "type": "object",
+  "required": ["bundle_version", "signer", "payload", "signature", "proof"],
+  "additionalProperties": false,
+  "properties": {
+    "bundle_version": { "const": "1.0" },
+    "signer": {
+      "type": "object",
+      "description": "Discovery only. A verifier must not trust this key.",
+      "required": ["jwk", "kid"],
+      "properties": {
+        "kid": { "type": "string" },
+        "jwk": {
+          "type": "object",
+          "required": ["kty", "crv", "x", "y"],
+          "properties": {
+            "kty": { "const": "EC" },
+            "crv": { "const": "P-256" },
+            "x": { "type": "string" },
+            "y": { "type": "string" }
+          }
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "required": ["invoice", "contract", "evidence", "calculation", "decision"],
+      "properties": {
+        "assurance": { "type": "object" },
+        "invoice": {
+          "type": "object",
+          "required": ["invoice_id", "supplier_invoice_no", "currency", "line"],
+          "properties": {
+            "invoice_id": { "type": "string" },
+            "supplier_invoice_no": { "type": "string" },
+            "contractor_id": { "type": ["string", "null"] },
+            "currency": { "type": "string" },
+            "line": {
+              "type": "object",
+              "required": ["invoice_line_id", "quantity", "unit", "unit_price"],
+              "properties": {
+                "invoice_line_id": { "type": "string" },
+                "work_code": { "type": ["string", "null"] },
+                "work_reference": { "type": ["string", "null"] },
+                "service_date": { "type": ["string", "null"] },
+                "quantity": { "$ref": "#/$defs/decimal" },
+                "unit": { "type": "string" },
+                "unit_price": { "$ref": "#/$defs/decimal" }
+              }
+            }
+          }
+        },
+        "contract": {
+          "type": "object",
+          "required": ["contract_id", "contract_version_id", "status", "currency", "rate_line"],
+          "properties": {
+            "contract_id": { "type": "string" },
+            "contract_version_id": { "type": "string" },
+            "status": { "type": "string" },
+            "currency": { "type": "string" },
+            "effective_from": { "type": ["string", "null"] },
+            "effective_to": { "type": ["string", "null"] },
+            "rate_line": {
+              "type": ["object", "null"],
+              "properties": {
+                "work_code": { "type": "string" },
+                "unit": { "type": "string" },
+                "rate": { "$ref": "#/$defs/decimal" },
+                "cap_hours": { "type": ["string", "null"] }
+              }
+            }
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "required": ["verified_quantity", "work_records"],
+          "properties": {
+            "verified_quantity": { "$ref": "#/$defs/decimal" },
+            "work_records": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        "calculation": {
+          "type": "object",
+          "required": ["invoiced_amount", "supported_amount", "unverified_amount", "quantified_variance", "approved_amount"],
+          "properties": {
+            "invoiced_amount": { "$ref": "#/$defs/decimal" },
+            "supported_amount": { "$ref": "#/$defs/decimal" },
+            "unverified_amount": { "$ref": "#/$defs/decimal" },
+            "quantified_variance": { "$ref": "#/$defs/decimal" },
+            "approved_amount": { "$ref": "#/$defs/decimal" },
+            "findings": { "type": "array", "items": { "type": "object" } },
+            "rule_set_version": { "type": "string" }
+          }
+        },
+        "decision": {
+          "type": "object",
+          "required": ["approval_id", "decision", "amount", "approver_id", "run_id", "run_version"],
+          "properties": {
+            "approval_id": { "type": "string" },
+            "decision": { "enum": ["approved", "rejected"] },
+            "amount": { "$ref": "#/$defs/decimal" },
+            "reason": { "type": "string" },
+            "approver_id": { "type": "string" },
+            "run_id": { "type": "string" },
+            "run_version": { "type": "integer" },
+            "decided_at": { "type": "string" },
+            "attestation_hash": { "type": "string" }
+          }
+        }
+      }
+    },
+    "signature": {
+      "type": "string",
+      "description": "Compact ES256 JWS over the RFC 8785 canonical payload."
+    },
+    "proof": {
+      "type": "object",
+      "required": ["checkpoint", "leaf", "leaf_index", "audit_path"],
+      "properties": {
+        "checkpoint": {
+          "type": "string",
+          "description": "Compact ES256 JWS over the RFC 8785 checkpoint statement, which carries origin, tree_size, root_hash and timestamp."
+        },
+        "leaf": { "type": "string", "description": "Base64url RFC 8785 bytes of the audit leaf." },
+        "leaf_index": { "type": "integer", "minimum": 0 },
+        "audit_path": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "decimal": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$",
+      "description": "Exact decimal as a string, at most six fractional digits."
+    }
+  }
+}
