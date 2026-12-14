@@ -37,7 +37,7 @@ export function InvoiceTable({
                 <Badge>{r.status}</Badge>
               </td>
               <td data-label="Invoiced" className="numeric">
-                {money(r.total ?? r.invoiced_amount)}
+                {money(r.total ?? r.invoiced_amount, r.currency)}
               </td>
               <td className="actions">
                 <button

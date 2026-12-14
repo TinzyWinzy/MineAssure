@@ -93,10 +93,24 @@ export async function download(path: string, token: string, filename: string) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-export function money(value: string | number | null | undefined) {
+// Display only. The server is authoritative for every amount.
+const MINOR_UNITS: Record<string, number> = {
+  USD: 2,
+  ZAR: 2,
+  AUD: 2,
+  AED: 2,
+  JPY: 0,
+  ZWG: 2,
+}
+
+export function money(value: string | number | null | undefined, currency = 'USD') {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
+    currency,
   }).format(Number(value || 0))
+}
+
+export function minorToMajor(minor: number | string | null | undefined, currency = 'USD') {
+  const exponent = MINOR_UNITS[currency] ?? 2
+  return Number(minor || 0) / 10 ** exponent
 }

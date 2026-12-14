@@ -11,6 +11,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, memberships_of
+from app.currencies import (
+    DEFAULT_CURRENCY,
+    CurrencyError,
+    amount_quantum,
+    normalize_currency,
+)
 from app.db import get_db
 from app.models import (
     AuditEvent,
@@ -63,6 +69,7 @@ class ContractIn(Scoped):
     work_code: Text = "EQ-HIRE"
     unit: str = "hour"
     cap_hours: Quantity | None = None
+    currency: str = DEFAULT_CURRENCY
 
 
 class ContractorIn(Scoped):
@@ -126,6 +133,21 @@ def contract_for(db, user, contract_id, org_id, site_id, *roles):
     if not contract or contract.org_id != org_id or contract.site_id != site_id:
         raise HTTPException(404, "Contract not found")
     return contract
+
+
+def contract_currency(db, contract_id: str) -> str:
+    """The validated currency of a contract's latest version.
+
+    An invoice inherits it, so an invoice can never disagree with the
+    contract it is billed against.
+    """
+    latest = (
+        db.query(ContractVersion)
+        .filter_by(contract_id=contract_id)
+        .order_by(ContractVersion.version_no.desc())
+        .first()
+    )
+    return normalize_currency(latest.currency if latest else DEFAULT_CURRENCY)
 
 
 @router.get("/sites")
@@ -211,6 +233,10 @@ def create_contract(
         raise HTTPException(404, "Contractor not found")
     if body.effective_to and utc(body.effective_to) < utc(body.effective_from):
         raise HTTPException(422, "Invalid effective date range")
+    try:
+        currency = normalize_currency(body.currency)
+    except CurrencyError as exc:
+        raise HTTPException(422, str(exc)) from exc
     contract = Contract(
         org_id=body.org_id,
         site_id=body.site_id,
@@ -225,7 +251,7 @@ def create_contract(
         created_by=user.id,
         effective_from=utc(body.effective_from),
         effective_to=utc(body.effective_to),
-        currency="USD",
+        currency=currency,
         status="draft",
     )
     db.add(cv)
@@ -358,7 +384,9 @@ def create_contract_version(
         created_by=user.id,
         effective_from=utc(body.effective_from),
         effective_to=utc(body.effective_to),
-        currency="USD",
+        # A revision keeps the contract currency. Changing currency is a
+        # new contract, not a version of this one.
+        currency=latest.currency if latest else DEFAULT_CURRENCY,
         status="draft",
     )
     db.add(cv)
@@ -513,13 +541,17 @@ def add_invoice(db, user, body):
             409,
             "Duplicate supplier invoice reference; investigate the existing invoice",
         )
+    try:
+        currency = contract_currency(db, c.id)
+    except CurrencyError as exc:
+        raise HTTPException(422, str(exc)) from exc
     invoice = Invoice(
         org_id=body.org_id,
         site_id=body.site_id,
         contract_id=c.id,
         contractor_id=c.contractor_id,
         supplier_invoice_no=body.supplier_invoice_no,
-        currency="USD",
+        currency=currency,
         created_by=user.id,
     )
     db.add(invoice)
@@ -535,7 +567,7 @@ def add_invoice(db, user, body):
                 unit=line.unit,
                 unit_price=line.unit_price,
                 amount=(line.quantity * line.unit_price).quantize(
-                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                    amount_quantum(currency), rounding=ROUND_HALF_UP
                 ),
                 service_date=utc(line.service_date),
                 work_reference=line.work_reference,

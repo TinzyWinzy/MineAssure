@@ -16,13 +16,13 @@ from app.engine import (
 )
 
 
-def contract(rate="240", status="approved", **changes):
+def contract(rate="240", status="approved", currency="USD", **changes):
     return ContractVersionInput(
         id="cv-1",
         status=status,
         effective_from=changes.get("effective_from", datetime(2026, 1, 1, tzinfo=UTC)),
         effective_to=changes.get("effective_to"),
-        currency="USD",
+        currency=currency,
         rate_lines=[{"work_code": "EQ-HIRE", "unit": "hour", "rate": rate}],
     )
 
@@ -274,3 +274,30 @@ def test_rate_line_is_matched_by_work_code_not_position():
     result = reconcile_line(inv, multi, Decimal(10), ["wr-1"])
     assert not any(f["rule_code"] == "R001" for f in result.findings)
     assert result.supported_amount == Decimal("2000.00")
+
+
+@pytest.mark.parametrize("code", ["USD", "ZAR", "AUD", "AED", "JPY", "ZWG"])
+def test_every_supported_currency_reconciles(code):
+    result = reconcile_line(
+        invoice("10", "240"), contract(currency=code), Decimal(10), ["wr-1"]
+    )
+    assert not any(f["rule_code"] == "R006" for f in result.findings)
+    assert result.supported_amount == Decimal(2400)
+
+
+def test_unsupported_currency_stays_unverified():
+    result = reconcile_line(
+        invoice("10", "240"), contract(currency="EUR"), Decimal(10), ["wr-1"]
+    )
+    assert "R006" in {f["rule_code"] for f in result.findings}
+    assert result.supported_amount == 0
+    assert result.unverified_amount == Decimal("2400.00")
+
+
+def test_jpy_amounts_have_no_fractional_minor_unit():
+    result = reconcile_line(
+        invoice("3", "240.5"), contract(currency="JPY"), Decimal(3), ["wr-1"]
+    )
+    # 721.5 yen rounds half up to 722, and no .50 is left behind.
+    assert result.invoiced_amount == Decimal(722)
+    assert result.invoiced_amount.as_tuple().exponent == 0

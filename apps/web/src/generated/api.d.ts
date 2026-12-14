@@ -1244,6 +1244,11 @@ export interface components {
             /** Contractor Id */
             contractor_id: string;
             /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /**
              * Effective From
              * Format: date-time
              */

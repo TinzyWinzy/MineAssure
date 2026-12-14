@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, download, money } from '../api'
+import { api, download, minorToMajor, money } from '../api'
 import type { Row } from '../api'
 import { AuditTable, InvoiceTable } from '../components/Tables'
 import { useData } from '../hooks'
@@ -257,7 +257,7 @@ export function Resource(p: Props & { page: string; open: (id: string) => void }
                           <td>
                             <Badge>{r.status}</Badge>
                           </td>
-                          <td>{money(Number(r.total_minor || 0) / 100)}</td>
+                          <td>{money(minorToMajor(r.total_minor, r.currency), r.currency)}</td>
                           <td>
                             <button
                               onClick={() =>

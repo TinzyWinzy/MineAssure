@@ -42,7 +42,7 @@ export function Reversals(p: Props) {
                   {rows.map((r) => (
                     <tr key={r.id}>
                       <td className="mono">{r.approval_id}</td>
-                      <td className="numeric">{money(r.amount)}</td>
+                      <td className="numeric">{money(r.amount, r.currency)}</td>
                       <td>
                         <Badge>{r.status}</Badge>
                         <small>{r.reason}</small>

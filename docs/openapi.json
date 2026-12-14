@@ -151,6 +151,11 @@
             "title": "Contractor Id",
             "type": "string"
           },
+          "currency": {
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
           "effective_from": {
             "format": "date-time",
             "title": "Effective From",

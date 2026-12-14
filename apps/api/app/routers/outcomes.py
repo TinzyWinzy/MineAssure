@@ -76,9 +76,9 @@ def outcome_report(db, run):
         steps = [
             {
                 "label": "Invoiced",
-                "formula": f"{quantity} hours × USD {price}/hour",
+                "formula": f"{quantity} hours × {invoice.currency} {price}/hour",
                 "value": amount(result["invoiced_amount"]),
-                "unit": "USD",
+                "unit": invoice.currency,
             },
             {
                 "label": "Verified hours considered",
@@ -100,11 +100,11 @@ def outcome_report(db, run):
             },
             {
                 "label": "Provisionally supported",
-                "formula": f"min(invoiced, {eligible} hours × USD {rate_value}/hour)"
+                "formula": f"min(invoiced, {eligible} hours × {invoice.currency} {rate_value}/hour)"
                 if determined and rate
                 else "Undetermined: approved terms and unique attested evidence are required",
                 "value": amount(result["supported_amount"]),
-                "unit": "USD",
+                "unit": invoice.currency,
             },
             {
                 "label": "Quantified variance",
@@ -112,7 +112,7 @@ def outcome_report(db, run):
                 if determined
                 else "Undetermined; the amount is classified as unverified",
                 "value": amount(result["quantified_variance"]),
-                "unit": "USD",
+                "unit": invoice.currency,
             },
             {
                 "label": "Unverified",
@@ -120,13 +120,13 @@ def outcome_report(db, run):
                 if not determined
                 else "No unresolved source balance on this line",
                 "value": amount(result["unverified_amount"]),
-                "unit": "USD",
+                "unit": invoice.currency,
             },
             {
                 "label": "Approved",
                 "formula": "Distinct finance approver's immutable decision",
                 "value": amount(result["approved_amount"]),
-                "unit": "USD",
+                "unit": invoice.currency,
             },
         ]
         evidence = []

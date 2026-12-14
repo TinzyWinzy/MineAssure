@@ -436,3 +436,19 @@ Still open. Child tables without `org_id`, such as invoice lines, results, findi
 | `npm run lint`, `npm run format:check`, `npm run build` | Passed. |
 
 Remaining. Automated axe checks do not replace a manual screen reader and keyboard audit, and the sweep runs against the synthetic demonstration data.
+
+## Multi-currency support (14 December 2026)
+
+- Added `apps/api/app/currencies.py` with USD, ZAR, AUD, AED, JPY and ZWG, each with its ISO 4217 minor-unit exponent. JPY is zero-decimal, the rest are two.
+- Contracts accept a validated currency, revisions keep it, and invoices inherit it from the contract, so an invoice cannot disagree with the contract it is billed against. Unsupported codes are rejected with 422.
+- The engine no longer requires USD. It requires a supported contract currency, quantizes payable amounts to that currency's exponent and treats a contract and invoice currency mismatch as unverified.
+- Export and reversal minor units use the per-currency exponent. A yen approval of 2400 now exports as 2400, not 240000.
+- The outcomes report and export batch output carry the real currency, and the web money formatter takes a currency argument with a minor-unit conversion for export totals.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **443 passed**, 42.40 s, one upstream Starlette/httpx warning. |
+| New currency tests | 21, covering the six currencies in the engine, unsupported EUR, JPY zero-decimal rounding, the contract creation validation, and a JPY approval and export asserting `total_minor` 2400. |
+| OpenAPI, generated TypeScript client, web build, lint and format | Regenerated, build passed, lint and format clean. |
+
+Still open. Tax, minimums, standby, escalation, aggregate caps and foreign exchange remain unsupported. The 50,000 per-line authority limit has no FX conversion, so a cross-currency customer must define that policy. Some web screens still display USD by default where the row does not carry a currency.

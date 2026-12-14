@@ -6,6 +6,7 @@ from app.models import (
     AuditEvent,
     Contract,
     Contractor,
+    ContractVersion,
     Invoice,
     InvoiceLine,
     Membership,
@@ -263,3 +264,28 @@ def test_invoice_editor_cannot_financially_approve_even_with_finance_role(
     line = db.query(InvoiceLine).filter_by(invoice_id=invoice.id).one()
     run = run_invoice(client, pilot, invoice).json()
     assert approve(client, pilot, run, line).status_code == 403
+
+
+def test_contract_currency_is_validated_and_stored(client, db, pilot):
+    body = {
+        **params(pilot),
+        "contractor_id": pilot["contract"].contractor_id,
+        "title": "Yen hire",
+        "effective_from": "2026-01-01",
+        "rate": "240",
+        "currency": "jpy",
+    }
+    created = client.post(
+        "/api/v1/contracts", json=body, headers=pilot["headers"]("contract_preparer")
+    )
+    assert created.status_code == 200, created.text
+    version = (
+        db.query(ContractVersion).filter_by(contract_id=created.json()["id"]).one()
+    )
+    assert version.currency == "JPY"
+    unsupported = client.post(
+        "/api/v1/contracts",
+        json={**body, "currency": "EUR"},
+        headers=pilot["headers"]("contract_preparer"),
+    )
+    assert unsupported.status_code == 422

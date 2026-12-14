@@ -1,6 +1,17 @@
 # Financial semantics for the synthetic hourly-hire pilot
 
-Currency: USD. Unit: hour. Financial calculations use Python `Decimal`, PostgreSQL NUMERIC and integer cents in exports. Browser formatting does not determine payable amounts. Tax, retention, minimums, standby, escalation, foreign exchange and complex variations are outside the supported policy until explicitly implemented and tested.
+Currency: one of USD, ZAR, AUD, AED, JPY or ZWG, set on the contract and inherited by its invoices. Unit: hour, tonne or metre. Financial calculations use Python `Decimal`, PostgreSQL NUMERIC and integer minor units in exports. Browser formatting does not determine payable amounts. Tax, retention, minimums, standby, escalation, foreign exchange and complex variations are outside the supported policy until explicitly implemented and tested.
+
+## Currencies and minor units
+
+| Currency | Minor units | Note |
+| --- | --- | --- |
+| USD, ZAR, AUD, AED, ZWG | 2 | Integer minor unit is one hundredth |
+| JPY | 0 | Integer minor unit is one yen, there is no fractional yen |
+
+Rules. An invoice inherits its contract's currency and can never disagree with it. A contract revision keeps the currency, changing currency is a new contract. The engine quantizes payable amounts to the currency's exponent, so a yen amount never carries hidden fractions. An export expresses each approved amount in that currency's minor units, which is why the exponent is looked up rather than assumed to be two.
+
+The per-line finance authority of 50,000 is applied in the invoice currency with no foreign exchange conversion. That is a policy gap, not an exchange rate. A customer that operates across currencies must define its authority limits and any FX policy before a pilot uses more than one.
 
 | Category | Meaning |
 | --- | --- |

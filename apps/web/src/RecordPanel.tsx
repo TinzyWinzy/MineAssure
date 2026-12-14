@@ -424,7 +424,7 @@ export function RecordPanel(p: Props) {
               <h3>Associated invoices</h3>
               {associations.invoices.map((i: Row) => (
                 <button key={i.id} onClick={() => navigate('invoices', i.id)}>
-                  {i.supplier_invoice_no} · {money(i.total)} ↗
+                  {i.supplier_invoice_no} · {money(i.total, i.currency)} ↗
                 </button>
               ))}
             </div>

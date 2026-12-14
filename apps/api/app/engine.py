@@ -6,6 +6,8 @@ Pure functions operating on Decimal. No DB, no IO. Repeatable for same inputs.
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
+from app.currencies import SUPPORTED_CURRENCIES, amount_quantum
+
 ZERO = Decimal(0)
 
 
@@ -195,8 +197,14 @@ def reconcile_line(
         raise ValueError("Amounts and quantities must be finite and nonnegative")
     invoiced_qty = inv_line.quantity
     invoiced_rate = inv_line.unit_price
+    currency = contract_version.currency if contract_version else "USD"
+    quantum = (
+        amount_quantum(currency)
+        if currency in SUPPORTED_CURRENCIES
+        else Decimal("0.01")
+    )
     invoiced_amount = (invoiced_qty * invoiced_rate).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
+        quantum, rounding=ROUND_HALF_UP
     )
 
     findings: list[dict] = []
@@ -215,7 +223,7 @@ def reconcile_line(
     approved_contract = (
         contract_version is not None
         and contract_version.status == "approved"
-        and contract_version.currency == "USD"
+        and contract_version.currency in SUPPORTED_CURRENCIES
     )
     rate_line = (
         find_rate_line(contract_version, inv_line.work_code)
@@ -324,9 +332,7 @@ def reconcile_line(
     else:
         supported_amount = min(
             invoiced_amount,
-            (supported_qty * contract_rate).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            ),
+            (supported_qty * contract_rate).quantize(quantum, rounding=ROUND_HALF_UP),
         )
         unverified_amount = ZERO
         # quantified variance = invoiced - supported, nonnegative, single non-double-counted
@@ -355,7 +361,7 @@ def reconcile_line(
             {
                 "rule_code": "R006",
                 "severity": "high",
-                "message": "No approved matching USD contract rate for this work code and unit. Amount is unverified.",
+                "message": "No approved matching contract rate for this work code and unit. Amount is unverified.",
             }
         )
 

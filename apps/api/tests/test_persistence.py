@@ -538,3 +538,20 @@ def test_missing_invoice_creator_blocks_legacy_approval_and_export(client, db, p
     )
     db.flush()
     assert export(client, pilot, run).status_code == 409
+
+
+def test_jpy_export_uses_zero_decimal_minor_units(client, db, pilot):
+    invoice, line = pilot["invoice"](hours="10", rate="240", ref="JPY-SHIFT")
+    pilot["evidence"](hours="10", ref="JPY-SHIFT")
+    pilot["cv"].currency = "JPY"
+    invoice.currency = "JPY"
+    db.flush()
+    run = run_invoice(client, pilot, invoice).json()
+    approval = approve(client, pilot, run, line, "2400")
+    assert approval.status_code == 200, approval.text
+    batch = export(client, pilot, run, idempotency_key=pilot["id"]("jpy-export"))
+    assert batch.status_code == 200, batch.text
+    body = batch.json()
+    assert body["currency"] == "JPY"
+    # 2400 yen, not 240000 as a two-decimal assumption would produce.
+    assert body["total_minor"] == 2400

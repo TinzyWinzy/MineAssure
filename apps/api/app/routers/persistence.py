@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.attestation import attestation_hash, canonical_payload
 from app.auth import get_current_user
 from app.crypto_sign import load_private_key, sign_payload
+from app.currencies import is_supported, to_minor
 from app.db import get_db
 from app.engine import (
     ContractVersionInput,
@@ -375,7 +376,11 @@ def reconcile_invoice(body, user, db, *, commit=True):
                 line.work_code,
                 line.work_reference,
             ),
-            cv if invoice.currency == "USD" else None,
+            cv
+            if cv is not None
+            and invoice.currency == cv.currency
+            and is_supported(cv.currency)
+            else None,
             qty,
             refs,
             duplicate_invoice=False,
@@ -984,7 +989,7 @@ def _compensating_export(db, user, reversal, approval, run, line, invoice):
     )
     db.add(batch)
     db.flush()
-    minor = -int(reversal.amount * 100)
+    minor = -to_minor(reversal.amount, reversal.currency)
     db.add(
         ExportLine(
             export_batch_id=batch.id,
@@ -1078,12 +1083,13 @@ def request_reversal(
         }
     )
     signer = get_or_create_user_key(db, user.id)
+    invoice_currency = db.get(Invoice, run.invoice_id).currency
     reversal = Reversal(
         org_id=run.org_id,
         site_id=run.site_id,
         approval_id=approval.id,
         amount=body.amount,
-        currency="USD",
+        currency=invoice_currency,
         reason=body.reason,
         status="requested",
         requested_by=user.id,
@@ -1209,6 +1215,7 @@ def _export_out(db, batch):
     return {
         **fields(batch, "id", "status", "run_id", "artifact_hash", "created_at"),
         "total_minor": sum(line.amount_minor for line in lines),
+        "currency": lines[0].currency if lines else None,
         "line_count": len(lines),
         "download_url": f"/api/v1/exports/{batch.id}/download",
     }
@@ -1302,14 +1309,15 @@ def create_export(
     )
     for decision in approved:
         line = db.get(InvoiceLine, decision.invoice_line_id)
-        minor = int(decision.amount * 100)
+        currency = invoice.currency
+        minor = to_minor(decision.amount, currency)
         db.add(
             ExportLine(
                 export_batch_id=batch.id,
                 invoice_line_id=line.id,
                 approval_id=decision.id,
                 amount_minor=minor,
-                currency="USD",
+                currency=currency,
                 provenance=f"run={run.id};approval={decision.id};input_hash={run.input_hash}",
             )
         )
@@ -1325,7 +1333,7 @@ def create_export(
                     line.line_no,
                     line.work_code,
                     line.service_date.date().isoformat(),
-                    "USD",
+                    currency,
                     minor,
                     run.id,
                     decision.id,
