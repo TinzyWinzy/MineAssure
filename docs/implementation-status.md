@@ -393,3 +393,19 @@ This removes a caveat from the bundle's stated limits, it is not a product miles
 | `node packages/proof-bundle/verify.js --vectors packages/proof-bundle/vectors` | **11 of 11 PASS**. |
 | `node packages/proof-bundle/verify.js --self-check` | PASS, claim ids match the schema. |
 | `ruff check app tests`, `ruff format --check app tests` | Clean, 79 files formatted. |
+
+## OpenID Connect login (14 December 2026)
+
+- Added the production identity path as `apps/api/app/oidc.py` and three routes, `GET /auth/oidc/status`, `GET /auth/oidc/login` and `GET /auth/oidc/callback`. Record at `docs/identity.md`.
+- Discovery follows the provider metadata, PKCE is S256 (RFC 7636), the state is an encrypted Fernet token with a 10 minute TTL carrying the verifier and nonce, and the ID token is validated for signature against the provider JWKS by `kid`, issuer, audience, expiry, issued-at, subject and nonce. The callback then maps the verified email to an existing active user with a membership and issues the ordinary session token. There is no auto-provisioning.
+- MFA is the identity provider's responsibility and is not claimed here. SAML, SCIM, refresh tokens, single logout and customer provider interoperability remain open.
+- Configuration rejects an issuer without a client id and redirect URI.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **419 passed**, 40.83 s, one upstream Starlette/httpx warning. |
+| New OIDC tests | 11, using a local fake provider with a real RSA key and real token validation, covering success, tampered state, wrong nonce, audience, expiry, issuer, signing key, unknown and inactive accounts, configuration and state opacity. |
+| OpenAPI and generated TypeScript client | Regenerated for the three routes. |
+| Web build and format check | Passed. |
+
+Still open. Customer identity provider validation, MFA configuration at that provider, SCIM provisioning and single logout.

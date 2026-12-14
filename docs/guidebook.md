@@ -41,7 +41,7 @@ In the demonstration fixture, 160 hours invoiced at 250 dollars is 40,000 dollar
 
 ![Sign in](screenshots/login-desktop.png)
 
-The sign in card takes an email address and a password. Demonstration accounts use password `demo` and the seeded emails from the README, for example `ap@demo.local`. Development login is refused outside an explicit development or bounded demonstration configuration, so a production deployment has no password shortcut.
+The sign in card takes an email address and a password. Demonstration accounts use password `demo` and the seeded emails from the README, for example `ap@demo.local`. Development login is refused outside an explicit development or bounded demonstration configuration, so a production deployment has no password shortcut. A customer deployment signs in through its own identity provider instead, see `docs/identity.md`.
 
 ![Sign in on a phone](screenshots/login-mobile.png)
 

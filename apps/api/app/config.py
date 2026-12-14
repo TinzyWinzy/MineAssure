@@ -56,11 +56,20 @@ class Settings(BaseSettings):
     argon2_time_cost: int = 3
     argon2_memory_cost: int = 65536
     argon2_parallelism: int = 4
+    # OpenID Connect. Unset means the development login path only.
+    oidc_issuer: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: str | None = None
+    oidc_redirect_uri: str | None = None
 
     @model_validator(mode="after")
     def _require_secrets_in_production(self):
         if self.app_database_url:
             self.database_url = self.app_database_url
+        if self.oidc_issuer and not (self.oidc_client_id and self.oidc_redirect_uri):
+            raise ValueError(
+                "oidc_client_id and oidc_redirect_uri are required when oidc_issuer is set"
+            )
         if self.environment == "production":
             if self.allow_unscanned_documents:
                 raise ValueError(
