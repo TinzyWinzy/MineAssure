@@ -65,6 +65,36 @@ def test_approval_proof_bundle_verifies(client, db, pilot):
     assert authorization["actor_role"] == "finance_approver"
     assert "finance_approver" in authorization["effective_roles"]
     assert authorization["source_event_id"] == decision_event.id
+    assert authorization["relied_on"] == {
+        "role": "finance_approver",
+        "site_id": pilot["site"],
+        "scope": "site",
+    }
+    assert authorization["matching_grants"] == [
+        {"role": "finance_approver", "site_id": pilot["site"]}
+    ]
+
+
+def test_relied_on_prefers_the_site_scoped_grant(client, db, pilot):
+    from app.models import Membership
+
+    db.add(
+        Membership(
+            user_id=pilot["users"]["finance_approver"],
+            org_id=pilot["org"],
+            site_id=None,
+            role="finance_approver",
+        )
+    )
+    db.flush()
+    _, _, approval = _decided_run(client, pilot)
+    bundle = client.get(
+        f"/api/v1/approvals/{approval['id']}/proof-bundle",
+        headers=pilot["headers"]("auditor"),
+    ).json()
+    authorization = bundle["payload"]["decision"]["authorization"]
+    assert authorization["relied_on"]["scope"] == "site"
+    assert len(authorization["matching_grants"]) == 2
 
 
 def test_proof_bundle_is_scoped_and_requires_auth(client, db, pilot):

@@ -62,6 +62,28 @@ def effective_roles(user, org_id: str, site_id: str | None) -> list[str]:
     )
 
 
+def authorization_grants(
+    user, org_id: str, site_id: str | None, role: str
+) -> list[dict]:
+    """Grants that satisfy one role requirement, most specific first.
+
+    ``authorize`` accepts any matching grant, so the audit record keeps all
+    of them and names the first as relied on. A site-scoped grant sorts
+    before an organisation-wide one because it is the narrowest authority
+    that explains the decision.
+    """
+    grants = [
+        {"role": membership["role"], "site_id": membership.get("site_id")}
+        for membership in memberships_of(user)
+        if membership["org_id"] == org_id
+        and membership["role"] == role
+        and (membership.get("site_id") is None or membership.get("site_id") == site_id)
+    ]
+    return sorted(
+        grants, key=lambda grant: (grant["site_id"] is None, grant["site_id"] or "")
+    )
+
+
 def audit(db, user, entity, action, details=None, entity_type=None):
     db.add(
         AuditEvent(

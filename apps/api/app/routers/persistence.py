@@ -46,7 +46,14 @@ from app.models import (
 )
 from app.proof_bundle import build_proof_bundle, iso_timestamp
 from app.routers.domain import Scoped, StrictModel, Text, invoice_row, utc
-from app.services.access import audit, effective_roles, entity_scope, fields, scope
+from app.services.access import (
+    audit,
+    authorization_grants,
+    effective_roles,
+    entity_scope,
+    fields,
+    scope,
+)
 from app.services.allocation import allocated_quantity, reserve_allocation
 from app.services.audit_log import (
     audit_leaf_object,
@@ -634,6 +641,8 @@ def create_approval(
             allocation.released_at = datetime.now(UTC)
     invoice.status = "partially_approved" if body.decision == "approved" else "reviewed"
     db.flush()
+    grants = authorization_grants(user, run.org_id, run.site_id, "finance_approver")
+    relied_on = grants[0] if grants else None
     audit(
         db,
         user,
@@ -650,6 +659,14 @@ def create_approval(
             # describe what was checked when the decision was made.
             "authorization": {
                 "actor_role": "finance_approver",
+                "relied_on": {
+                    "role": relied_on["role"],
+                    "site_id": relied_on["site_id"],
+                    "scope": "site" if relied_on["site_id"] else "organisation",
+                }
+                if relied_on
+                else None,
+                "matching_grants": grants,
                 "effective_roles": effective_roles(user, run.org_id, run.site_id),
                 "org_id": run.org_id,
                 "site_id": run.site_id,
@@ -861,6 +878,8 @@ def approval_proof_bundle(
     payload["decision"]["authorization"] = {
         "included": bool(authorization),
         "actor_role": authorization.get("actor_role"),
+        "relied_on": authorization.get("relied_on"),
+        "matching_grants": authorization.get("matching_grants", []),
         "effective_roles": authorization.get("effective_roles", []),
         "org_id": authorization.get("org_id"),
         "site_id": authorization.get("site_id"),

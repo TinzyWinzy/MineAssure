@@ -366,3 +366,16 @@ Still open. The payload does not carry the authorization chain. Historical key s
 | `ruff check app tests`, `ruff format --check app tests` | Clean, 79 files formatted. |
 
 Still open. Independent validation of the role against an identity provider needs customer OIDC. Historical key status remains a verifier input. No third party has adopted the format.
+
+## Authorization binding and relied-on grant (14 December 2026)
+
+- The authorization record now names the grant relied on, its scope and site, plus every grant that satisfied the requirement. A site-scoped grant is preferred over an organisation-wide one because it is the narrowest authority that explains the decision.
+- The verifier now treats the source event id as a pointer to be checked, not trusted. It decodes the proven Merkle leaf and requires its id to equal `source_event_id`, and a recorded approval id to equal the decision's. A new vector, `08-authorization-source-mismatch`, has a valid signature and checkpoint but a proof for a different event, so only the binding check can catch it.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **407 passed**, 30.09 s, one upstream Starlette/httpx warning. |
+| `node packages/proof-bundle/verify.js --vectors packages/proof-bundle/vectors` | **8 of 8 PASS**. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 79 files formatted. |
+
+This removes a caveat from the bundle's stated limits, it is not a product milestone. The recorded role is still not independently proven, and the next real signal remains a paying pilot with measured investigator minutes and confirmed variance.

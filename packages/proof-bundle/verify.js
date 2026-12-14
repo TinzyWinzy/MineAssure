@@ -213,8 +213,9 @@ export async function verifyProofBundle(bundle, options) {
     throw new VerificationError('CHECKPOINT_INVALID', 'empty tree')
   }
 
+  const leafBytes = b64urlToBytes(bundle.proof.leaf)
   const included = await verifyInclusion(
-    b64urlToBytes(bundle.proof.leaf),
+    leafBytes,
     bundle.proof.leaf_index,
     statement.tree_size,
     (bundle.proof.audit_path || []).map(b64urlToBytes),
@@ -227,6 +228,42 @@ export async function verifyProofBundle(bundle, options) {
     )
   }
   checks.inclusion = true
+
+  // The authorization record points at an audit event. That pointer is
+  // only meaningful if it names the leaf just proven, so check the binding
+  // instead of trusting the id.
+  let leafRecord
+  try {
+    leafRecord = JSON.parse(new TextDecoder().decode(leafBytes))
+  } catch {
+    throw new VerificationError('LEAF_INVALID', 'the proven leaf is not JSON')
+  }
+  const authorization = (bundle.payload.decision || {}).authorization || {}
+  if (
+    authorization.source_event_id &&
+    leafRecord.id !== authorization.source_event_id
+  ) {
+    throw new VerificationError(
+      'AUTHORIZATION_SOURCE_MISMATCH',
+      'the authorization source event is not the proven leaf'
+    )
+  }
+  let leafDetail = {}
+  try {
+    leafDetail = JSON.parse(leafRecord.new_value || '{}')
+  } catch {
+    leafDetail = {}
+  }
+  if (
+    leafDetail.approval_id &&
+    bundle.payload.decision?.approval_id &&
+    leafDetail.approval_id !== bundle.payload.decision.approval_id
+  ) {
+    throw new VerificationError(
+      'AUTHORIZATION_SOURCE_MISMATCH',
+      'the proven leaf records a different approval'
+    )
+  }
 
   const checkpointTime = Date.parse(statement.timestamp)
   const ageSeconds = (now.getTime() - checkpointTime) / 1000
@@ -267,8 +304,11 @@ export async function verifyProofBundle(bundle, options) {
   if (decision.decision === 'approved' && scaled(decision.amount) !== approved) {
     throw new VerificationError('DECISION_MISMATCH', 'decision amount differs from calculation')
   }
-  const authorization = decision.authorization || {}
-  if (authorization.included && typeof authorization.actor_role !== 'string') {
+  const authorizationCheck = decision.authorization || {}
+  if (
+    authorizationCheck.included &&
+    typeof authorizationCheck.actor_role !== 'string'
+  ) {
     throw new VerificationError(
       'AUTHORIZATION_INVALID',
       'authorization is marked included but carries no role'
@@ -281,8 +321,10 @@ export async function verifyProofBundle(bundle, options) {
     bundleVersion: bundle.bundle_version,
     approvedAmount: calculation.approved_amount,
     authorization: {
-      included: Boolean(authorization.included),
-      actorRole: authorization.actor_role ?? null,
+      included: Boolean(authorizationCheck.included),
+      actorRole: authorizationCheck.actor_role ?? null,
+      reliedOnScope: authorizationCheck.relied_on?.scope ?? null,
+      sourceEventBoundToLeaf: Boolean(authorizationCheck.source_event_id),
     },
     checks,
     doesNotProve: NOT_PROVEN,

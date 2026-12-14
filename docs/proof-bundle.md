@@ -61,9 +61,10 @@ A verifier must perform these steps in order and stop on the first failure.
 3. Canonicalize the decoded JWS payload and the `payload` member. They must be equal. Fail `PAYLOAD_MISMATCH`.
 4. Verify `proof.checkpoint` the same way.
 5. Verify inclusion of `proof.leaf` at `proof.leaf_index` against the checkpoint `tree_size` and `root_hash`. Fail `INCLUSION_INVALID`.
-6. Check the checkpoint timestamp against the verifier's clock and maximum age, default 300 seconds. Fail `CHECKPOINT_STALE`.
-7. Parse every amount as an exact decimal with at most six fractional digits. Require `supported + unverified + variance == invoiced`, `approved <= supported`, and reject an approval while `unverified > 0`. Fail `CONSERVATION_INVALID`, `APPROVAL_EXCEEDS_SUPPORTED` or `APPROVAL_WITH_UNVERIFIED`.
-8. If the decision is an approval, its amount must equal the approved amount in the calculation. Fail `DECISION_MISMATCH`.
+6. Decode the proven leaf as JSON. If `decision.authorization.source_event_id` is present it must equal the leaf id, and a leaf `new_value.approval_id` must equal the decision's approval id. Fail `AUTHORIZATION_SOURCE_MISMATCH`.
+7. Check the checkpoint timestamp against the verifier's clock and maximum age, default 300 seconds. Fail `CHECKPOINT_STALE`.
+8. Parse every amount as an exact decimal with at most six fractional digits. Require `supported + unverified + variance == invoiced`, `approved <= supported`, and reject an approval while `unverified > 0`. Fail `CONSERVATION_INVALID`, `APPROVAL_EXCEEDS_SUPPORTED` or `APPROVAL_WITH_UNVERIFIED`.
+9. If the decision is an approval, its amount must equal the approved amount in the calculation. Fail `DECISION_MISMATCH`.
 
 Success returns the approved amount, the checks performed and an explicit list of what was not proven.
 
@@ -94,9 +95,11 @@ The endpoint refuses an untrusted run, a missing or revoked signing key, a line 
 
 ## Authorization context
 
-Approval decisions record the actor's role, their effective roles for the organisation and site, and that scope in the audit event. The bundle copies this into `decision.authorization` with the source event id. It is read from the signed event, never reconstructed from current membership, because a later role change would otherwise rewrite history.
+Approval decisions record the actor's role, the grant that was relied on, every grant that satisfied the requirement, their effective roles for the organisation and site, and that scope in the audit event. The bundle copies this into `decision.authorization` with the source event id. It is read from the signed event, never reconstructed from current membership, because a later role change would otherwise rewrite history.
 
-`included` is true only when the record exists. For approvals made before it existed it is false, and the verifier reports that instead of implying authority. Even when it is true, the verifier's result says the role was recorded, not independently proven.
+`relied_on` names the narrowest matching grant, a site-scoped grant before an organisation-wide one, so an auditor can cross-check the exact scope against the identity provider later. `matching_grants` keeps the rest rather than hiding them. `included` is true only when the record exists. For approvals made before it existed it is false, and the verifier reports that instead of implying authority. Even when it is true, the verifier's result says the role was recorded, not independently proven.
+
+The source event id is a pointer, and the bundle already proves the event it names is in the tree, because the decision event is the Merkle leaf. The verifier decodes that proven leaf and requires its id to equal `source_event_id`, and, when both carry one, its approval id to equal the decision's. A pointer that does not match the proven leaf fails with `AUTHORIZATION_SOURCE_MISMATCH`.
 
 ## Conformance vectors
 
@@ -111,6 +114,7 @@ Approval decisions record the actor's role, their effective roles for the organi
 | `05-revoked-signing-key` | KEY_REVOKED |
 | `06-expired-checkpoint` | CHECKPOINT_STALE |
 | `07-untrusted-signing-key` | KEY_UNKNOWN |
+| `08-authorization-source-mismatch` | AUTHORIZATION_SOURCE_MISMATCH |
 
 Regenerate with `apps/api/.venv/Scripts/python.exe scripts/build-proof-vectors.py`. Regeneration makes a fresh signing key, so the vectors change. They are fixtures, not a trusted key.
 

@@ -115,6 +115,25 @@
               "properties": {
                 "included": { "type": "boolean" },
                 "actor_role": { "type": ["string", "null"] },
+                "relied_on": {
+                  "type": ["object", "null"],
+                  "description": "The narrowest matching grant, site scope before organisation scope.",
+                  "properties": {
+                    "role": { "type": "string" },
+                    "site_id": { "type": ["string", "null"] },
+                    "scope": { "enum": ["site", "organisation"] }
+                  }
+                },
+                "matching_grants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "role": { "type": "string" },
+                      "site_id": { "type": ["string", "null"] }
+                    }
+                  }
+                },
                 "effective_roles": { "type": "array", "items": { "type": "string" } },
                 "org_id": { "type": ["string", "null"] },
                 "site_id": { "type": ["string", "null"] },

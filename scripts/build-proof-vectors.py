@@ -110,6 +110,14 @@ def golden_payload(decision_hash: str) -> dict:
             "authorization": {
                 "included": True,
                 "actor_role": "finance_approver",
+                "relied_on": {
+                    "role": "finance_approver",
+                    "site_id": "site-1",
+                    "scope": "site",
+                },
+                "matching_grants": [
+                    {"role": "finance_approver", "site_id": "site-1"}
+                ],
                 "effective_roles": ["finance_approver"],
                 "org_id": "org-demo",
                 "site_id": "site-1",
@@ -277,6 +285,26 @@ def main() -> None:
         "KEY_UNKNOWN",
         bundle,
         {"keys": []},
+        NOW,
+    )
+
+    # The payload points at event-0007 but the proof is for event-0006.
+    # Signature and checkpoint are valid, so only the leaf binding check
+    # can catch it.
+    mismatched = build_proof_bundle(
+        payload=golden_payload(decision_hash),
+        audit_entries=entries,
+        decision_index=5,
+        private_key=private_key,
+        origin=ORIGIN,
+        checkpoint_time=CHECKPOINT_TIME,
+    ).bundle
+    write(
+        "08-authorization-source-mismatch",
+        "The authorization pointer names an event that is not the proven leaf.",
+        "AUTHORIZATION_SOURCE_MISMATCH",
+        mismatched,
+        trusted,
         NOW,
     )
 
