@@ -18,6 +18,7 @@ from app.config import settings
 from app.db import engine
 from app.problem_details import problem
 from app.routers.admin import router as admin_router
+from app.routers.assurance_memory import router as assurance_memory_router
 from app.routers.audit_log import router as audit_log_router
 from app.routers.auth import router as auth_router
 from app.routers.disputes import router as disputes_router
@@ -136,6 +137,7 @@ PREFIX = settings.api_prefix
 app.include_router(auth_router, prefix=PREFIX)
 app.include_router(reconcile_router, prefix=PREFIX)
 app.include_router(persistence_router, prefix=PREFIX)
+app.include_router(assurance_memory_router, prefix=PREFIX)
 app.include_router(audit_log_router, prefix=PREFIX)
 app.include_router(domain_router, prefix=PREFIX)
 app.include_router(disputes_router, prefix=PREFIX)

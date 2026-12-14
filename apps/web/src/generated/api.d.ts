@@ -117,6 +117,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assurance/hypotheses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hypotheses */
+        get: operations["hypotheses_api_v1_assurance_hypotheses_get"];
+        put?: never;
+        /** Create Hypothesis */
+        post: operations["create_hypothesis_api_v1_assurance_hypotheses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assurance/hypotheses/{hypothesis_id}/outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Outcome */
+        post: operations["create_outcome_api_v1_assurance_hypotheses__hypothesis_id__outcomes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assurance/rule-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health */
+        get: operations["health_api_v1_assurance_rule_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit": {
         parameters: {
             query?: never;
@@ -1444,6 +1496,25 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HypothesisIn */
+        HypothesisIn: {
+            /** Baseline */
+            baseline?: {
+                [key: string]: unknown;
+            };
+            /** Confidence */
+            confidence?: number | string | null;
+            /** Confidence Rationale */
+            confidence_rationale?: string | null;
+            /** Org Id */
+            org_id: string;
+            /** Rule Code */
+            rule_code: string;
+            /** Site Id */
+            site_id: string;
+            /** Statement */
+            statement: string;
+        };
         /** InvoiceIn */
         InvoiceIn: {
             /** Contract Id */
@@ -1510,6 +1581,28 @@ export interface components {
             mapping: {
                 [key: string]: string;
             };
+        };
+        /** OutcomeIn */
+        OutcomeIn: {
+            /** Finding Id */
+            finding_id?: string | null;
+            /** Metrics */
+            metrics?: {
+                [key: string]: unknown;
+            };
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "supported" | "rejected" | "inconclusive";
+            /**
+             * Source
+             * @default investigation
+             * @enum {string}
+             */
+            source: "investigation" | "corpus" | "synthetic";
         };
         /** RateLineIn */
         RateLineIn: {
@@ -1934,6 +2027,139 @@ export interface operations {
             path: {
                 approval_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hypotheses_api_v1_assurance_hypotheses_get: {
+        parameters: {
+            query: {
+                org_id: string;
+                site_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_hypothesis_api_v1_assurance_hypotheses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HypothesisIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_outcome_api_v1_assurance_hypotheses__hypothesis_id__outcomes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hypothesis_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutcomeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    health_api_v1_assurance_rule_health_get: {
+        parameters: {
+            query: {
+                org_id: string;
+                site_id: string;
+                min_sample?: number;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

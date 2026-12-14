@@ -627,3 +627,69 @@ class JobRun(Base):
             "org_id", "site_id", "kind", "idempotency_key", name="uq_job_idempotency"
         ),
     )
+
+
+# ---------------- Assurance memory (hypothesis and outcome ledger) ----------------
+
+
+class AssuranceHypothesis(Base):
+    """A stated, baselined belief about one assurance rule.
+
+    Confidence is a human judgment stored with its rationale. Nothing in
+    the system updates it automatically, matching ADR-004's rejection of a
+    scalar confidence score.
+    """
+
+    __tablename__ = "assurance_hypotheses"
+    __table_args__ = (
+        UniqueConstraint("id", "org_id", name="uq_assurance_hypotheses_id_org"),
+        UniqueConstraint(
+            "org_id", "rule_code", "version", name="uq_assurance_hypothesis_version"
+        ),
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_assurance_hypotheses_site_org",
+        ),
+    )
+    id = Column(String, primary_key=True, default=_uuid)
+    org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
+    site_id = Column(String, nullable=False, index=True)
+    rule_code = Column(String, nullable=False, index=True)
+    statement = Column(Text, nullable=False)
+    baseline_json = Column(Text, nullable=False, default="{}")
+    confidence = Column(Numeric(5, 4), nullable=True)
+    confidence_rationale = Column(Text, nullable=True)
+    version = Column(Integer, nullable=False, default=1)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    superseded_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class AssuranceOutcome(Base):
+    """Append-only evidence for or against a hypothesis. Never updated."""
+
+    __tablename__ = "assurance_outcomes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["hypothesis_id", "org_id"],
+            ["assurance_hypotheses.id", "assurance_hypotheses.org_id"],
+            name="fk_assurance_outcomes_hypothesis_org",
+        ),
+        ForeignKeyConstraint(
+            ["site_id", "org_id"],
+            ["sites.id", "sites.org_id"],
+            name="fk_assurance_outcomes_site_org",
+        ),
+    )
+    id = Column(String, primary_key=True, default=_uuid)
+    org_id = Column(String, ForeignKey("organisations.id"), nullable=False, index=True)
+    site_id = Column(String, nullable=False, index=True)
+    hypothesis_id = Column(String, nullable=False, index=True)
+    finding_id = Column(String, ForeignKey("findings.id"), nullable=True, index=True)
+    source = Column(String, nullable=False)  # investigation / corpus / synthetic
+    result = Column(String, nullable=False)  # supported / rejected / inconclusive
+    metrics_json = Column(Text, nullable=True)
+    notes = Column(Text, nullable=True)
+    recorded_by = Column(String, nullable=True)
+    recorded_at = Column(DateTime(timezone=True), server_default=func.now())

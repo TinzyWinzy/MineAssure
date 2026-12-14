@@ -452,3 +452,21 @@ Remaining. Automated axe checks do not replace a manual screen reader and keyboa
 | OpenAPI, generated TypeScript client, web build, lint and format | Regenerated, build passed, lint and format clean. |
 
 Still open. Tax, minimums, standby, escalation, aggregate caps and foreign exchange remain unsupported. The 50,000 per-line authority limit has no FX conversion, so a cross-currency customer must define that policy. Some web screens still display USD by default where the row does not carry a currency.
+
+## Rule outcome memory and the readiness meter (14 December 2026)
+
+- Added `assurance_hypotheses` and `assurance_outcomes` (migration `e465d5a5ac99`) with composite tenant foreign keys and the `tenant_isolation` RLS policy on both, so the new tables inherit the same guarantee as the rest.
+- A hypothesis states one rule belief with a baseline, an optional confidence and its rationale, and is versioned, a new version supersedes the old. An outcome is append-only evidence, supported, rejected or inconclusive, from an investigation, the corpus or a synthetic run.
+- `GET /assurance/rule-health` returns per rule the baseline, outcome tally, observed supported rate, sample size and an advisory recommendation. Code never changes a stored confidence or a rule threshold, which mirrors AEHML's never automatic adaptation and ADR-004's rejected scalar score.
+- Added `docs/production-readiness.md` and `scripts/production-readiness.py`, an explicitly weighted gate meter rather than a vibe.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| Benchmark before, `scripts/benchmark-rule-health.py` | Outcome ledger absent, outcome coverage **0 rules**, only finding counts from a 4.54 ms manual aggregation |
+| Benchmark after, same script | Outcome coverage **7/7 rules**, 5,000 outcomes seeded and rolled back, rule health report median **2.85 ms** (runs 7.21, 2.85, 2.74) |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **450 passed**, 15.43 s, one upstream Starlette/httpx warning. |
+| New assurance memory tests | 7, covering admin-only registration, aggregation, confidence untouched, recommendation change, supersession, cross-tenant denial, invalid values and the RLS policy presence |
+| OpenAPI, generated TypeScript client, web build, lint and format | Regenerated and clean |
+| Production readiness meter | **50 percent**, 7 done, 4 partial, 7 open of 18 gates |
+
+The benchmark recommendation is illustrative of the mechanic, not evidence about a real rule, because the seeded outcomes are synthetic and evenly rejected. Real measurement needs real investigations.

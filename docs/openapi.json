@@ -743,6 +743,76 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HypothesisIn": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "additionalProperties": true,
+            "title": "Baseline",
+            "type": "object"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "confidence_rationale": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Rationale"
+          },
+          "org_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Org Id",
+            "type": "string"
+          },
+          "rule_code": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Rule Code",
+            "type": "string"
+          },
+          "site_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Site Id",
+            "type": "string"
+          },
+          "statement": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "site_id",
+          "rule_code",
+          "statement"
+        ],
+        "title": "HypothesisIn",
+        "type": "object"
+      },
       "InvoiceIn": {
         "additionalProperties": false,
         "properties": {
@@ -949,6 +1019,63 @@
           "mapping"
         ],
         "title": "MappingIn",
+        "type": "object"
+      },
+      "OutcomeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "finding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Id"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "result": {
+            "enum": [
+              "supported",
+              "rejected",
+              "inconclusive"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "source": {
+            "default": "investigation",
+            "enum": [
+              "investigation",
+              "corpus",
+              "synthetic"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "OutcomeIn",
         "type": "object"
       },
       "RateLineIn": {
@@ -1846,6 +1973,223 @@
         "summary": "Approval Proof Bundle",
         "tags": [
           "assurance"
+        ]
+      }
+    },
+    "/api/v1/assurance/hypotheses": {
+      "get": {
+        "operationId": "hypotheses_api_v1_assurance_hypotheses_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hypotheses",
+        "tags": [
+          "assurance memory"
+        ]
+      },
+      "post": {
+        "operationId": "create_hypothesis_api_v1_assurance_hypotheses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HypothesisIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Hypothesis",
+        "tags": [
+          "assurance memory"
+        ]
+      }
+    },
+    "/api/v1/assurance/hypotheses/{hypothesis_id}/outcomes": {
+      "post": {
+        "operationId": "create_outcome_api_v1_assurance_hypotheses__hypothesis_id__outcomes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hypothesis_id",
+            "required": true,
+            "schema": {
+              "title": "Hypothesis Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Outcome",
+        "tags": [
+          "assurance memory"
+        ]
+      }
+    },
+    "/api/v1/assurance/rule-health": {
+      "get": {
+        "operationId": "health_api_v1_assurance_rule_health_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_sample",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Min Sample",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health",
+        "tags": [
+          "assurance memory"
         ]
       }
     },
