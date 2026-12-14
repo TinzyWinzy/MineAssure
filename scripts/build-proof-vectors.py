@@ -113,10 +113,15 @@ def golden_payload(decision_hash: str) -> dict:
                 "relied_on": {
                     "role": "finance_approver",
                     "site_id": "site-1",
+                    "grant_id": "grant-0001",
                     "scope": "site",
                 },
                 "matching_grants": [
-                    {"role": "finance_approver", "site_id": "site-1"}
+                    {
+                        "grant_id": "grant-0001",
+                        "role": "finance_approver",
+                        "site_id": "site-1",
+                    }
                 ],
                 "effective_roles": ["finance_approver"],
                 "org_id": "org-demo",
@@ -304,6 +309,51 @@ def main() -> None:
         "The authorization pointer names an event that is not the proven leaf.",
         "AUTHORIZATION_SOURCE_MISMATCH",
         mismatched,
+        trusted,
+        NOW,
+    )
+
+    def resigned(bad_payload: dict) -> dict:
+        return build_proof_bundle(
+            payload=bad_payload,
+            audit_entries=entries,
+            decision_index=6,
+            private_key=private_key,
+            origin=ORIGIN,
+            checkpoint_time=CHECKPOINT_TIME,
+        ).bundle
+
+    grants_without_relied = copy.deepcopy(golden_payload(decision_hash))
+    grants_without_relied["decision"]["authorization"]["relied_on"] = None
+    write(
+        "09-authorization-grants-without-relied-on",
+        "Grants are listed but no relied-on grant is named. Correctly signed.",
+        "AUTHORIZATION_INVALID",
+        resigned(grants_without_relied),
+        trusted,
+        NOW,
+    )
+
+    unlisted_relied = copy.deepcopy(golden_payload(decision_hash))
+    unlisted_relied["decision"]["authorization"]["relied_on"]["grant_id"] = (
+        "grant-not-listed"
+    )
+    write(
+        "10-authorization-relied-on-not-listed",
+        "The relied-on grant is absent from matching grants. Correctly signed.",
+        "AUTHORIZATION_INVALID",
+        resigned(unlisted_relied),
+        trusted,
+        NOW,
+    )
+
+    unknown_version = copy.deepcopy(bundle)
+    unknown_version["bundle_version"] = "2.0"
+    write(
+        "11-unknown-bundle-version",
+        "A future bundle version must be refused, not misparsed.",
+        "VERSION_UNSUPPORTED",
+        unknown_version,
         trusted,
         NOW,
     )

@@ -117,18 +117,21 @@
                 "actor_role": { "type": ["string", "null"] },
                 "relied_on": {
                   "type": ["object", "null"],
-                  "description": "The narrowest matching grant, site scope before organisation scope.",
+                  "description": "The narrowest matching grant, site scope before organisation scope, then grant id.",
                   "properties": {
                     "role": { "type": "string" },
                     "site_id": { "type": ["string", "null"] },
+                    "grant_id": { "type": "string" },
                     "scope": { "enum": ["site", "organisation"] }
                   }
                 },
                 "matching_grants": {
                   "type": "array",
+                  "description": "Every grant that satisfied the requirement, in the total order site scope, then grant id.",
                   "items": {
                     "type": "object",
                     "properties": {
+                      "grant_id": { "type": "string" },
                       "role": { "type": "string" },
                       "site_id": { "type": ["string", "null"] }
                     }
@@ -167,6 +170,27 @@
       "type": "string",
       "pattern": "^-?\\d+(\\.\\d+)?$",
       "description": "Exact decimal as a string, at most six fractional digits."
+    },
+    "claimSet": {
+      "description": "The machine-readable claim ids a verifier reports. `node verify.js --self-check` fails when claims.js and this list drift.",
+      "proves": {
+        "enum": [
+          "payload-signature",
+          "decision-in-log",
+          "authorization-bound",
+          "checkpoint-fresh",
+          "amounts-conserve",
+          "approval-bounded"
+        ]
+      },
+      "doesNotProve": {
+        "enum": [
+          "evidence-truth",
+          "role-truth",
+          "contract-legality",
+          "key-ownership"
+        ]
+      }
     }
   }
 }

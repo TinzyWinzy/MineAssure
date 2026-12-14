@@ -23,9 +23,10 @@ Exit 0 prints the verified result as JSON. Exit 1 prints a failure code and mess
 
 ```powershell
 node verify.js --vectors vectors
+node verify.js --self-check
 ```
 
-Each vector states what it is and the expected outcome, either `valid` or a failure code. A third party writing their own verifier can use these vectors to test it, which is the point of publishing them.
+Each vector states what it is and the expected outcome, either `valid` or a failure code. `--self-check` fails if the claim ids in `claims.js` drift from `schema.json`. A third party writing their own verifier can use these vectors to test it, which is the point of publishing them.
 
 ## Browser
 

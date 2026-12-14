@@ -662,6 +662,7 @@ def create_approval(
                 "relied_on": {
                     "role": relied_on["role"],
                     "site_id": relied_on["site_id"],
+                    "grant_id": relied_on["grant_id"],
                     "scope": "site" if relied_on["site_id"] else "organisation",
                 }
                 if relied_on

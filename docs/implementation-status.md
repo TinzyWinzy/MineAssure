@@ -379,3 +379,17 @@ Still open. Independent validation of the role against an identity provider need
 | `ruff check app tests`, `ruff format --check app tests` | Clean, 79 files formatted. |
 
 This removes a caveat from the bundle's stated limits, it is not a product milestone. The recorded role is still not independently proven, and the next real signal remains a paying pilot with measured investigator minutes and confirmed variance.
+
+## Grant determinism and claim set (14 December 2026)
+
+- The authorization record now carries the membership grant id. `matching_grants` is ordered by a total order, site scope before organisation scope, then grant id ascending, so the same logical decision cannot serialize two different arrays. A unit test asserts the order is independent of query order.
+- The verifier enforces two invariants. `relied_on` is present exactly when `matching_grants` is non-empty, and the relied-on grant id is one of them. Vectors 09 and 10 are correctly signed bundles that violate each invariant.
+- Bundle version negotiation is explicit. Only `1.0` is accepted and anything else fails `VERSION_UNSUPPORTED` before further parsing. Vector 11 covers a future version.
+- The claim set is machine readable. `packages/proof-bundle/claims.js` defines stable claim ids, `schema.json` enumerates the same ids under `$defs.claimSet`, and `node verify.js --self-check` fails on drift. Verifier results return the ids rather than free prose.
+
+| Check (14 December 2026, reproduced this session) | Result |
+| --- | --- |
+| `pytest -q` against project-local PostgreSQL 16 on port 55432 | **408 passed**, 30.89 s, one upstream Starlette/httpx warning. |
+| `node packages/proof-bundle/verify.js --vectors packages/proof-bundle/vectors` | **11 of 11 PASS**. |
+| `node packages/proof-bundle/verify.js --self-check` | PASS, claim ids match the schema. |
+| `ruff check app tests`, `ruff format --check app tests` | Clean, 79 files formatted. |

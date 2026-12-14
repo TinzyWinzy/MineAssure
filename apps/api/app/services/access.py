@@ -65,22 +65,27 @@ def effective_roles(user, org_id: str, site_id: str | None) -> list[str]:
 def authorization_grants(
     user, org_id: str, site_id: str | None, role: str
 ) -> list[dict]:
-    """Grants that satisfy one role requirement, most specific first.
+    """Grants that satisfy one role requirement in a total order.
 
     ``authorize`` accepts any matching grant, so the audit record keeps all
-    of them and names the first as relied on. A site-scoped grant sorts
-    before an organisation-wide one because it is the narrowest authority
-    that explains the decision.
+    of them. The order is site scope before organisation scope, then grant
+    id ascending. Without a total order the same logical decision could
+    serialize two different arrays and produce two different bundle hashes.
     """
     grants = [
-        {"role": membership["role"], "site_id": membership.get("site_id")}
+        {
+            "grant_id": membership["id"],
+            "role": membership["role"],
+            "site_id": membership.get("site_id"),
+        }
         for membership in memberships_of(user)
         if membership["org_id"] == org_id
         and membership["role"] == role
         and (membership.get("site_id") is None or membership.get("site_id") == site_id)
     ]
     return sorted(
-        grants, key=lambda grant: (grant["site_id"] is None, grant["site_id"] or "")
+        grants,
+        key=lambda grant: (grant["site_id"] is None, grant["grant_id"]),
     )
 
 

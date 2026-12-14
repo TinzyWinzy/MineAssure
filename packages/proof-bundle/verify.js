@@ -18,6 +18,8 @@
  *       node verify.mjs --vectors <directory>
  */
 
+import { DOES_NOT_PROVE, PROVES } from './claims.js'
+
 export class VerificationError extends Error {
   constructor(code, message) {
     super(message)
@@ -25,13 +27,6 @@ export class VerificationError extends Error {
     this.code = code
   }
 }
-
-const NOT_PROVEN = [
-  'the underlying evidence is true',
-  'the recorded authorization role was true or checked against an independent identity provider',
-  'the contract version was legally effective',
-  'the signing key belongs to the person or organisation named',
-]
 
 export function b64urlToBytes(text) {
   if (typeof text !== 'string' || !/^[A-Za-z0-9_-]*$/.test(text)) {
@@ -305,6 +300,25 @@ export async function verifyProofBundle(bundle, options) {
     throw new VerificationError('DECISION_MISMATCH', 'decision amount differs from calculation')
   }
   const authorizationCheck = decision.authorization || {}
+  const grants = Array.isArray(authorizationCheck.matching_grants)
+    ? authorizationCheck.matching_grants
+    : []
+  const reliedOn = authorizationCheck.relied_on
+  if (Boolean(reliedOn) !== (grants.length > 0)) {
+    throw new VerificationError(
+      'AUTHORIZATION_INVALID',
+      'relied_on must be present exactly when matching_grants is not empty'
+    )
+  }
+  if (
+    reliedOn &&
+    !grants.some((grant) => grant.grant_id === reliedOn.grant_id)
+  ) {
+    throw new VerificationError(
+      'AUTHORIZATION_INVALID',
+      'relied_on is not one of the matching grants'
+    )
+  }
   if (
     authorizationCheck.included &&
     typeof authorizationCheck.actor_role !== 'string'
@@ -323,11 +337,13 @@ export async function verifyProofBundle(bundle, options) {
     authorization: {
       included: Boolean(authorizationCheck.included),
       actorRole: authorizationCheck.actor_role ?? null,
-      reliedOnScope: authorizationCheck.relied_on?.scope ?? null,
+      reliedOnScope: reliedOn?.scope ?? null,
+      reliedOnGrant: reliedOn?.grant_id ?? null,
       sourceEventBoundToLeaf: Boolean(authorizationCheck.source_event_id),
     },
     checks,
-    doesNotProve: NOT_PROVEN,
+    proves: PROVES.map((claim) => claim.id),
+    doesNotProve: DOES_NOT_PROVE.map((claim) => claim.id),
   }
 }
 
@@ -335,6 +351,28 @@ async function main() {
   const { readFile, readdir } = await import('node:fs/promises')
   const { join } = await import('node:path')
   const args = process.argv.slice(2)
+
+  if (args[0] === '--self-check') {
+    const { fileURLToPath } = await import('node:url')
+    const { dirname, join } = await import('node:path')
+    const schema = JSON.parse(
+      await readFile(join(dirname(fileURLToPath(import.meta.url)), 'schema.json'), 'utf8')
+    )
+    const claimSet = schema.$defs?.claimSet || {}
+    const same = (left, right) =>
+      left.length === right.length && left.every((value, index) => value === right[index])
+    const proves = claimSet.proves?.enum || []
+    const doesNotProve = claimSet.doesNotProve?.enum || []
+    const ok =
+      same(proves, PROVES.map((claim) => claim.id)) &&
+      same(doesNotProve, DOES_NOT_PROVE.map((claim) => claim.id))
+    console.log(
+      ok
+        ? 'PASS claim ids match schema.json'
+        : `FAIL claim ids drifted, schema proves=${proves.join(',')} doesNotProve=${doesNotProve.join(',')}`
+    )
+    process.exit(ok ? 0 : 1)
+  }
 
   if (args[0] === '--vectors') {
     const directory = args[1]

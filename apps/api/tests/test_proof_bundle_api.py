@@ -65,14 +65,50 @@ def test_approval_proof_bundle_verifies(client, db, pilot):
     assert authorization["actor_role"] == "finance_approver"
     assert "finance_approver" in authorization["effective_roles"]
     assert authorization["source_event_id"] == decision_event.id
-    assert authorization["relied_on"] == {
-        "role": "finance_approver",
-        "site_id": pilot["site"],
-        "scope": "site",
-    }
-    assert authorization["matching_grants"] == [
-        {"role": "finance_approver", "site_id": pilot["site"]}
+    assert authorization["relied_on"]["scope"] == "site"
+    assert authorization["relied_on"]["site_id"] == pilot["site"]
+    assert (
+        authorization["relied_on"]["grant_id"]
+        == authorization["matching_grants"][0]["grant_id"]
+    )
+
+
+def test_grant_order_is_total():
+    from types import SimpleNamespace
+
+    from app.services.access import authorization_grants
+
+    user = SimpleNamespace(
+        _memberships=[
+            {
+                "id": "grant-b",
+                "org_id": "o",
+                "site_id": "s",
+                "role": "finance_approver",
+            },
+            {
+                "id": "grant-c",
+                "org_id": "o",
+                "site_id": None,
+                "role": "finance_approver",
+            },
+            {
+                "id": "grant-a",
+                "org_id": "o",
+                "site_id": "s",
+                "role": "finance_approver",
+            },
+        ]
+    )
+    grants = authorization_grants(user, "o", "s", "finance_approver")
+    assert [grant["grant_id"] for grant in grants] == [
+        "grant-a",
+        "grant-b",
+        "grant-c",
     ]
+    # The total order is independent of the database query order.
+    shuffled = SimpleNamespace(_memberships=list(reversed(user._memberships)))
+    assert authorization_grants(shuffled, "o", "s", "finance_approver") == grants
 
 
 def test_relied_on_prefers_the_site_scoped_grant(client, db, pilot):

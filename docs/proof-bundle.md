@@ -62,9 +62,22 @@ A verifier must perform these steps in order and stop on the first failure.
 4. Verify `proof.checkpoint` the same way.
 5. Verify inclusion of `proof.leaf` at `proof.leaf_index` against the checkpoint `tree_size` and `root_hash`. Fail `INCLUSION_INVALID`.
 6. Decode the proven leaf as JSON. If `decision.authorization.source_event_id` is present it must equal the leaf id, and a leaf `new_value.approval_id` must equal the decision's approval id. Fail `AUTHORIZATION_SOURCE_MISMATCH`.
-7. Check the checkpoint timestamp against the verifier's clock and maximum age, default 300 seconds. Fail `CHECKPOINT_STALE`.
-8. Parse every amount as an exact decimal with at most six fractional digits. Require `supported + unverified + variance == invoiced`, `approved <= supported`, and reject an approval while `unverified > 0`. Fail `CONSERVATION_INVALID`, `APPROVAL_EXCEEDS_SUPPORTED` or `APPROVAL_WITH_UNVERIFIED`.
-9. If the decision is an approval, its amount must equal the approved amount in the calculation. Fail `DECISION_MISMATCH`.
+7. Check `relied_on` is present exactly when `matching_grants` is non-empty, and that `relied_on.grant_id` is one of them. Fail `AUTHORIZATION_INVALID`.
+8. Check the checkpoint timestamp against the verifier's clock and maximum age, default 300 seconds. Fail `CHECKPOINT_STALE`.
+9. Parse every amount as an exact decimal with at most six fractional digits. Require `supported + unverified + variance == invoiced`, `approved <= supported`, and reject an approval while `unverified > 0`. Fail `CONSERVATION_INVALID`, `APPROVAL_EXCEEDS_SUPPORTED` or `APPROVAL_WITH_UNVERIFIED`.
+10. If the decision is an approval, its amount must equal the approved amount in the calculation. Fail `DECISION_MISMATCH`.
+
+## Version negotiation
+
+The bundle version is an envelope field outside the signed payload. A verifier accepts only versions it implements, currently exactly `1.0`, and refuses anything else with `VERSION_UNSUPPORTED` before parsing further. There is no minor-version negotiation and no best-effort parsing of a future version. A new version is a new contract with its own vectors, and an old verifier must refuse it cleanly.
+
+## The claim set
+
+A verifier reports what it proved and what it did not as stable claim ids, not prose. The ids are defined once in `packages/proof-bundle/claims.js` and enumerated in `schema.json` under `$defs.claimSet`. `node verify.js --self-check` fails if the two drift, so the verifier, the specification and a third-party implementation read from one list.
+
+Proved on success, `payload-signature`, `decision-in-log`, `authorization-bound`, `checkpoint-fresh`, `amounts-conserve`, `approval-bounded`.
+
+Never proved by this bundle, `evidence-truth`, `role-truth`, `contract-legality`, `key-ownership`.
 
 Success returns the approved amount, the checks performed and an explicit list of what was not proven.
 
@@ -97,7 +110,9 @@ The endpoint refuses an untrusted run, a missing or revoked signing key, a line 
 
 Approval decisions record the actor's role, the grant that was relied on, every grant that satisfied the requirement, their effective roles for the organisation and site, and that scope in the audit event. The bundle copies this into `decision.authorization` with the source event id. It is read from the signed event, never reconstructed from current membership, because a later role change would otherwise rewrite history.
 
-`relied_on` names the narrowest matching grant, a site-scoped grant before an organisation-wide one, so an auditor can cross-check the exact scope against the identity provider later. `matching_grants` keeps the rest rather than hiding them. `included` is true only when the record exists. For approvals made before it existed it is false, and the verifier reports that instead of implying authority. Even when it is true, the verifier's result says the role was recorded, not independently proven.
+`relied_on` names the grant relied on by `grant_id`, its role, site and scope. The total order is site scope before organisation scope, then `grant_id` ascending, so the record does not depend on database query order and the same logical decision produces the same canonical bytes. `matching_grants` keeps every grant that satisfied the requirement in that same order. `included` is true only when the record exists. For approvals made before it existed it is false, and the verifier reports that instead of implying authority. Even when it is true, the verifier's result says the role was recorded, not independently proven.
+
+Two invariants hold. `relied_on` is present exactly when `matching_grants` is non-empty, and `relied_on.grant_id` is one of `matching_grants`. A verifier rejects a violation as `AUTHORIZATION_INVALID`.
 
 The source event id is a pointer, and the bundle already proves the event it names is in the tree, because the decision event is the Merkle leaf. The verifier decodes that proven leaf and requires its id to equal `source_event_id`, and, when both carry one, its approval id to equal the decision's. A pointer that does not match the proven leaf fails with `AUTHORIZATION_SOURCE_MISMATCH`.
 
@@ -115,6 +130,9 @@ The source event id is a pointer, and the bundle already proves the event it nam
 | `06-expired-checkpoint` | CHECKPOINT_STALE |
 | `07-untrusted-signing-key` | KEY_UNKNOWN |
 | `08-authorization-source-mismatch` | AUTHORIZATION_SOURCE_MISMATCH |
+| `09-authorization-grants-without-relied-on` | AUTHORIZATION_INVALID |
+| `10-authorization-relied-on-not-listed` | AUTHORIZATION_INVALID |
+| `11-unknown-bundle-version` | VERSION_UNSUPPORTED |
 
 Regenerate with `apps/api/.venv/Scripts/python.exe scripts/build-proof-vectors.py`. Regeneration makes a fresh signing key, so the vectors change. They are fixtures, not a trusted key.
 
@@ -122,6 +140,7 @@ Regenerate with `apps/api/.venv/Scripts/python.exe scripts/build-proof-vectors.p
 
 ```powershell
 node packages/proof-bundle/verify.js --vectors packages/proof-bundle/vectors
+node packages/proof-bundle/verify.js --self-check
 ```
 
 The acceptance test is that a person who has never seen the MineAssure repository can take a vector, run the verifier, confirm the approved amount and observe each tampering mode fail with its code.
