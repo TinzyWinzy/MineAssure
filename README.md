@@ -40,7 +40,7 @@ The seed organization is `org-demo`, site `site-1`, contractor `ctr-1`, contract
 
 ## Demonstration flow
 
-Use [the walkthrough](docs/demo-walkthrough.md) and [UAT checklist](docs/UAT-checklist.md). The central fixture is 160 hours at $250 = $40,000 invoiced versus 145 independently attested hours at $240 = $34,800 provisionally supported. Quantified variance is $5,200 once. A separate missing-evidence invoice remains $2,400 unverified and cannot be approved as supported.
+Use [the walkthrough](docs/demo-walkthrough.md) and [UAT checklist](docs/UAT-checklist.md). A screenshot guidebook for pilot users is at [docs/guidebook.md](docs/guidebook.md). The central fixture is 160 hours at $250 = $40,000 invoiced versus 145 independently attested hours at $240 = $34,800 provisionally supported. Quantified variance is $5,200 once. A separate missing-evidence invoice remains $2,400 unverified and cannot be approved as supported.
 
 Sample CSVs and their limits are documented in [import schema](docs/import-schema.md). API clients can inspect exact endpoint schemas through OpenAPI. The Files workspace supports staged CSV/XLSX upload, column mapping, preview, validation, atomic ingestion and downloadable source/processed/error outputs (2 MiB / 500 rows). A tenant administrator can purge original file bytes after import while checksum and lineage remain; see [data classification](docs/data-classification.md). Large asynchronous ingestion and document quarantine remain outstanding. See [operating workflows](docs/operating-workflows.md) for CRUD, associations and mathematical outcomes.
 
