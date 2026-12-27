@@ -134,9 +134,13 @@ def oidc_callback(code: str, state: str, db: Session = Depends(get_db)):
     except OidcError as exc:
         raise HTTPException(401, str(exc)) from exc
     email = identity.get("email")
-    if not email or identity.get("email_verified") is False:
+    if not email or identity.get("email_verified") is not True:
         raise HTTPException(403, "identity provider returned no verified email")
-    user = db.query(User).filter(User.email == email).first()
+    from sqlalchemy import func
+
+    user = (
+        db.query(User).filter(func.lower(User.email) == email.strip().lower()).first()
+    )
     if user is None:
         raise HTTPException(403, "no MineAssure account for this identity")
     if not user.is_active:

@@ -84,3 +84,22 @@ def test_unhandled_error_is_a_problem_without_internals(client):
     assert response.headers["content-type"].startswith("application/problem+json")
     assert "secret detail" not in response.text
     assert response.json()["request_id"]
+
+
+def test_metrics_requires_operator_token_when_configured(monkeypatch):
+    import app.main as main_module
+
+    monkeypatch.setattr(
+        main_module.settings, "metrics_token", "operator-token-" + "0" * 32
+    )
+    from fastapi.testclient import TestClient
+
+    client = TestClient(main_module.app)
+    denied = client.get("/metrics")
+    assert denied.status_code == 403
+    allowed = client.get(
+        "/metrics",
+        headers={"X-Metrics-Token": "operator-token-" + "0" * 32},
+    )
+    assert allowed.status_code == 200
+    assert "mineassure_http_requests_total" in allowed.text

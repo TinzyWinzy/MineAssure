@@ -3,7 +3,7 @@ import type { paths } from './generated/api'
 
 export type Row = Record<string, any>
 export type ApiPath = keyof paths
-export type ApiMethod = 'get' | 'post' | 'put' | 'delete'
+export type ApiMethod = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
 type JsonContent<T> = T extends { content: { 'application/json': infer R } } ? R : unknown
 type Success<R> = R extends { 200: infer A }
@@ -32,7 +32,7 @@ async function request(
   path: string,
   token: string,
   body?: unknown,
-  method?: 'GET' | 'PUT' | 'DELETE' | 'POST'
+  method?: 'GET' | 'PUT' | 'PATCH' | 'DELETE' | 'POST'
 ): Promise<any> {
   const response = await fetch(`${base}${path}`, {
     method: method || (body !== undefined ? 'POST' : 'GET'),
@@ -60,7 +60,7 @@ export async function api(
   path: string,
   token: string,
   body?: unknown,
-  method?: 'PUT' | 'DELETE' | 'POST'
+  method?: 'PUT' | 'PATCH' | 'DELETE' | 'POST'
 ): Promise<any> {
   return request(path, token, body, method)
 }
@@ -104,10 +104,15 @@ const MINOR_UNITS: Record<string, number> = {
 }
 
 export function money(value: string | number | null | undefined, currency = 'USD') {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  }).format(Number(value || 0))
+  const safeCurrency = currency in MINOR_UNITS ? currency : 'USD'
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: safeCurrency,
+    }).format(Number(value || 0))
+  } catch {
+    return `${safeCurrency} ${Number(value || 0).toFixed(2)}`
+  }
 }
 
 export function minorToMajor(minor: number | string | null | undefined, currency = 'USD') {

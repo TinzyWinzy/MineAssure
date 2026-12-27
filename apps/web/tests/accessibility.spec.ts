@@ -10,13 +10,19 @@ import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const NAV = [
+  'Executive',
   'Contractors',
   'Evidence',
   'Files',
   'Invoices',
   'Exceptions',
+  'Decision History',
   'Disputes',
+  'Governance',
+  'Payment Assurance',
+  'Intelligence',
   'Approvals',
+  'Reversals',
   'Exports',
   'Audit',
   'Contracts',

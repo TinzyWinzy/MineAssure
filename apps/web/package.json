@@ -12,7 +12,8 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" index.html",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" index.html",
     "generate:api": "openapi-typescript ../../docs/openapi.json -o src/generated/api.d.ts",
-    "check:api": "npm run generate:api && git diff --exit-code -- src/generated/api.d.ts"
+    "check:api": "npm run generate:api && git diff --exit-code -- src/generated/api.d.ts",
+    "guidebook:pdf": "node scripts/build-guidebook-pdf.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "4.3.3",

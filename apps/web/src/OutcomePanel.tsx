@@ -116,6 +116,9 @@ export function OutcomePanel(p: WorkflowProps & { run: Row; invoiceId: string })
             </p>
           )}
           <p className="calculation">{data.conservation_formula}</p>
+          {data.non_authorisation_statement && (
+            <p className="policy-note">{data.non_authorisation_statement}</p>
+          )}
           {data.lines.map((line: Row, index: number) => (
             <article className="outcome-line" key={line.id}>
               <h3>
@@ -123,6 +126,12 @@ export function OutcomePanel(p: WorkflowProps & { run: Row; invoiceId: string })
                 <span className="badge">
                   {line.conservation_valid ? 'Amounts reconcile' : 'Check amount balance'}
                 </span>
+                {line.assessment_status && (
+                  <span className="badge">{line.assessment_status.replaceAll('_', ' ')}</span>
+                )}
+                {line.disposition && (
+                  <span className="badge">{line.disposition.replaceAll('_', ' ')}</span>
+                )}
               </h3>
               <RecordsTable label={`Calculation steps for line ${index + 1}`}>
                 <table>
@@ -223,6 +232,9 @@ export function OutcomePanel(p: WorkflowProps & { run: Row; invoiceId: string })
                 {line.decision_source
                   ? `Decision: ${line.decision_source.decision} · ${line.decision_source.reason}`
                   : 'A separate finance decision is required.'}
+                {Number(line.reversed_amount || 0) > 0 &&
+                  ` Approved amount reversed: USD ${line.reversed_amount}.`}
+                {line.dispute && ` Dispute: ${String(line.dispute.status).replaceAll('_', ' ')}.`}
               </p>
             </article>
           ))}

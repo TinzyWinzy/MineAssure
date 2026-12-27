@@ -87,6 +87,7 @@ def seed_demo(db=None):
             effective_from=datetime(2026, 1, 1, tzinfo=UTC),
             currency="USD",
             pricing_type="hourly_hire",
+            lifecycle_status="active",
             created_by="user-contract_preparer",
             approved_by="user-contract_approver",
             approved_at=datetime(2026, 1, 1, tzinfo=UTC),

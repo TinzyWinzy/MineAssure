@@ -12,7 +12,10 @@ export function Settings({ user, sites }: { user: Row | null; sites: Row[] }) {
         <dt>Session</dt>
         <dd>Token held in memory; sign-in required after refresh.</dd>
         <dt>Pilot scope</dt>
-        <dd>Hour, tonne and metre based work · USD · Synthetic data</dd>
+        <dd>
+          Hour, day, shift, tonne, metre, cubic metre, sample and trip · Multi-currency · Synthetic
+          data
+        </dd>
         <dt>Administration</dt>
         <dd>Tenant administrators manage local users, site grants and new sites below.</dd>
       </dl>

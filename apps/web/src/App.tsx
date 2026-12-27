@@ -8,9 +8,14 @@ import { Administration } from './Administration'
 import { FileCenter } from './FileCenter'
 import { Empty } from './views'
 import { InvoiceDetail } from './screens/InvoiceDetail'
+import { DecisionHistory } from './screens/DecisionHistory'
 import { Disputes } from './screens/Disputes'
+import { ExecutiveDashboard } from './screens/ExecutiveDashboard'
+import { Governance } from './screens/Governance'
+import { Intelligence } from './screens/Intelligence'
 import { Login } from './screens/Login'
 import { Overview } from './screens/Overview'
+import { PaymentAssurance } from './screens/PaymentAssurance'
 import { Resource } from './screens/Resource'
 import { Reversals } from './screens/Reversals'
 import { Settings } from './screens/Settings'
@@ -20,7 +25,14 @@ export default function App() {
   const [user, setUser] = useState<Row | null>(null)
   const [scope, setScope] = useState<Scope>({ org_id: 'org-demo', site_id: 'site-1' })
   const [sites, setSites] = useState<Row[]>([])
-  const [page, setPage] = useState(location.hash.slice(1) || 'Overview')
+  const readPage = () => {
+    try {
+      return decodeURIComponent(location.hash.slice(1)) || 'Overview'
+    } catch {
+      return 'Overview'
+    }
+  }
+  const [page, setPage] = useState(readPage())
   const [selected, setSelected] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -34,7 +46,7 @@ export default function App() {
   const can = (...allowed: string[]) => roles.some((r: string) => allowed.includes(r))
   useEffect(() => {
     const fn = () => {
-      setPage(location.hash.slice(1) || 'Overview')
+      setPage(readPage())
       setSelected(null)
       setError('')
       setMenu(false)
@@ -172,7 +184,7 @@ export default function App() {
           <div className="page-heading">
             <div>
               <div className="eyebrow">
-                {sites.find((s) => s.id === scope.site_id)?.name || 'Pilot site'} / USD
+                {sites.find((s) => s.id === scope.site_id)?.name || 'Pilot site'} / Multi-currency
               </div>
               <h1>
                 {selected
@@ -218,6 +230,12 @@ export default function App() {
             <InvoiceDetail {...props} id={selected} back={() => setSelected(null)} />
           ) : page === 'Overview' ? (
             <Overview {...props} open={setSelected} />
+          ) : page === 'Executive' ? (
+            <ExecutiveDashboard {...props} open={setSelected} />
+          ) : page === 'Decision History' ? (
+            <DecisionHistory {...props} />
+          ) : page === 'Intelligence' ? (
+            <Intelligence {...props} />
           ) : page === 'Files' ? (
             <FileCenter key={scope.site_id} {...props} openInvoice={setSelected} />
           ) : page === 'Settings' ? (
@@ -229,6 +247,10 @@ export default function App() {
             <Reversals {...props} />
           ) : page === 'Disputes' ? (
             <Disputes {...props} />
+          ) : page === 'Governance' ? (
+            <Governance {...props} />
+          ) : page === 'Payment Assurance' ? (
+            <PaymentAssurance {...props} />
           ) : sections.includes(page) ? (
             <Resource key={page + scope.site_id} {...props} page={page} open={setSelected} />
           ) : (

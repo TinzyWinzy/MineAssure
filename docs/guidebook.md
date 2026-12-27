@@ -2,7 +2,7 @@
 
 For pilot users of the synthetic demonstration, an AP analyst, operations verifier, finance approver, auditor or tenant administrator. Every record shown is synthetic. Amounts are illustrative, not a customer result.
 
-All screenshots were captured from the running application on 14 December 2026 against the seeded demonstration data. Regenerate them with `npx playwright test tests/screenshots.spec.ts` from `apps/web` after `scripts/reset-demo.py --yes`. Where a screenshot and the running behaviour differ, the application and `docs/openapi.json` are the authority, not this guidebook.
+All screenshots were captured from the running application on 26 December 2026 against the seeded demonstration data. Regenerate them with `npx playwright test tests/screenshots.spec.ts` from `apps/web` after `scripts/reset-demo.py --yes`. Where a screenshot and the running behaviour differ, the application and `docs/openapi.json` are the authority, not this guidebook.
 
 ## What MineAssure does
 
@@ -92,6 +92,14 @@ Exceptions is the queue of findings that need a person. A finding opens a case, 
 ![Disputes](screenshots/disputes-desktop.png)
 
 Disputes records a contractor disagreement against one invoice line and keeps the register. It states plainly that it does not change an approved amount. AP can move a dispute to review, and finance alone resolves, escalates or withdraws it, with a reason required.
+
+### Payment assurance
+
+![Payment assurance register](screenshots/payment-assurance-desktop.png)
+
+Payment Assurance unifies the lifecycle into one disposition per invoice line. Every assessed line gets exactly one assessment status (`supported_with_exceptions`, `insufficient_supporting_evidence`) and one payable disposition (`accepted`, `adjusted`, `disputed`, `awaiting_evidence`, `credited_or_recovered`, `unresolved`).
+
+The top panel is the disposition register: invoiced, supported, unverified, approved, reversed and net approved amounts per line. The coverage panel reports the denominators across all scoped lines, including unassessed ones, so the percentages cannot be inflated by omitting work. The status panel counts lines by disposition, and the limits panel states plainly that MineAssure does not authorise payment: approved amounts are reviewed costs and payment remains external. A planned work package quantity never prices a line; only attested evidence under an approved effective contract governs the supported amount.
 
 ### Approvals and exports
 

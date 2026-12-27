@@ -73,6 +73,12 @@ def decode_token(token: str) -> dict:
         ) from e
 
 
+def oidc_enabled() -> bool:
+    return bool(
+        settings.oidc_issuer and settings.oidc_client_id and settings.oidc_redirect_uri
+    )
+
+
 def get_current_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),
@@ -81,7 +87,7 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="missing credentials"
         )
-    if not dev_login_enabled():
+    if not dev_login_enabled() and not oidc_enabled():
         raise HTTPException(
             status_code=503,
             detail="Identity provider not configured; pilot auth disabled",

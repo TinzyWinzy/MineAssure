@@ -24,7 +24,7 @@ export function InvoiceDetail(p: Props & { id: string; back: () => void }) {
             <div>
               <h2>{data?.supplier_invoice_no}</h2>
               <p>
-                {data?.contractor_name || 'Equipment hire'} · {data?.currency || 'USD'}
+                {data?.contractor_name || 'Contractor'} · {data?.currency || 'USD'}
               </p>
             </div>
             <div className="button-group">

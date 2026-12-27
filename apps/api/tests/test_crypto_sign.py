@@ -16,6 +16,7 @@ def test_production_requires_a_separate_signing_secret():
     common = {
         "environment": "production",
         "secret_key": "session-secret-value-long-enough-for-hs256",
+        "metrics_token": "operator-metrics-token-long-enough-32",
         "database_url": "postgresql+psycopg://user:pass@db.example/mineassure",
     }
     with pytest.raises(ValidationError):
@@ -28,6 +29,11 @@ def test_production_requires_a_separate_signing_secret():
     accepted = Settings(
         **common, signing_key_secret="independent-signing-secret-32-bytes"
     )
+    with pytest.raises(ValidationError):
+        Settings(
+            **{k: v for k, v in common.items() if k != "metrics_token"},
+            signing_key_secret="independent-signing-secret-32-bytes",
+        )
     assert accepted.signing_key_secret == "independent-signing-secret-32-bytes"
 
 
@@ -37,6 +43,7 @@ def test_production_rejects_short_hmac_secrets():
             environment="production",
             secret_key="short",
             signing_key_secret="independent-signing-secret-32-bytes",
+            metrics_token="operator-metrics-token-long-enough-32",
             database_url="postgresql+psycopg://user:pass@db.example/mineassure",
         )
 

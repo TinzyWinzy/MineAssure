@@ -371,6 +371,25 @@ nav a span {
 .metric.quantified_variance {
   border-top-color: #b47858;
 }
+.metric.invoiced {
+  border-top-color: #6e8a78;
+}
+.metric.supported {
+  border-top-color: #2c5543;
+}
+.metric.unverified {
+  border-top-color: #bb974c;
+}
+.metric.variance {
+  border-top-color: #b47858;
+}
+.metric-share {
+  display: block;
+  margin-top: 7px;
+  color: #5c6d5f;
+  font-size: 11px;
+  letter-spacing: 0.2px;
+}
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(245px, 1fr);
@@ -547,6 +566,70 @@ td small {
 .assurance-panel a {
   font-size: 11px;
   color: #e6efd8;
+}
+.coverage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr);
+  gap: 24px;
+  padding: 22px 23px;
+  align-items: center;
+}
+.coverage-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 14px;
+  margin: 13px 0;
+}
+.coverage-label {
+  font-size: 11px;
+  color: #506657;
+}
+.coverage-track {
+  height: 12px;
+  background: #eef1e4;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.coverage-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #2c5543, #7d9a6f);
+  transition: width 0.25s ease;
+}
+.coverage-val {
+  font-size: 10px;
+  color: #6b776b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.status-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.status-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line);
+  background: #fbfbf6;
+  border-radius: 5px;
+  padding: 12px 14px;
+}
+.status-chip span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.status-chip strong {
+  font-size: 21px;
+  font-weight: 500;
+  color: var(--forest);
+  font-variant-numeric: tabular-nums;
+}
+.status-chip.muted strong {
+  color: #836022;
 }
 .workspace-footer {
   display: flex;
@@ -1005,6 +1088,11 @@ summary {
 @media (max-width: 960px) {
   .overview-grid {
     grid-template-columns: 1fr;
+  }
+  .coverage-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 18px;
   }
   .assurance-panel {
     display: grid;
@@ -1574,5 +1662,24 @@ summary {
   }
   .table-wrap.cards td.actions button {
     flex: 1;
+  }
+}
+@media (max-width: 700px) {
+  .metric-share {
+    font-size: 10px;
+  }
+  .coverage-grid {
+    padding: 17px;
+  }
+  .coverage-row {
+    grid-template-columns: 78px minmax(0, 1fr) 92px;
+    gap: 10px;
+    margin: 11px 0;
+  }
+  .coverage-val {
+    font-size: 9px;
+  }
+  .status-strip {
+    grid-template-columns: 1fr 1fr;
   }
 }

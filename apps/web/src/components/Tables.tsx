@@ -31,7 +31,7 @@ export function InvoiceTable({
                 <button className="link-button" onClick={() => open(r.id)}>
                   {r.supplier_invoice_no}
                 </button>
-                <small>{r.contractor_name || 'Equipment hire'}</small>
+                <small>{r.contractor_name || 'Contractor'}</small>
               </td>
               <td data-label="Status">
                 <Badge>{r.status}</Badge>

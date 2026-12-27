@@ -1,10 +1,19 @@
+import logging
+
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import settings
 
+logger = logging.getLogger("mineassure.db")
+
 engine = create_engine(settings.database_url, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+# expire_on_commit=False prevents post-commit lazy SELECT refresh queries
+# (Root Cause A of P0-001 HTTP 500 responses after successful writes on
+# pooled/serverless PostgreSQL connections).
+SessionLocal = sessionmaker(
+    bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
+)
 
 
 class Base(DeclarativeBase):
@@ -34,13 +43,23 @@ def set_tenant_context(
 
 
 def clear_tenant_context(db) -> None:
+    """Reset tenant GUCs safely; invalidate the connection if reset fails."""
     try:
         db.execute(text("RESET app.current_org_id"))
         db.execute(text("RESET app.current_user_id"))
-    except Exception:  # noqa: S110, BLE001
-        # Best-effort cleanup in a finally path: the connection may already be
-        # closed or broken, in which case there is nothing to leak.
-        pass
+    except Exception:  # noqa: BLE001
+        try:
+            db.rollback()
+            db.execute(text("RESET app.current_org_id"))
+            db.execute(text("RESET app.current_user_id"))
+        except Exception:  # noqa: BLE001
+            # Never return a connection with potentially tainted session GUCs
+            # to the pool.
+            logger.warning("Invalidating database connection after failed GUC reset")
+            try:
+                db.invalidate()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Database connection invalidation failed: %s", exc)
 
 
 def get_db():

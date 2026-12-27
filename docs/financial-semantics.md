@@ -1,6 +1,6 @@
 # Financial semantics for the synthetic hourly-hire pilot
 
-Currency: one of USD, ZAR, AUD, AED, JPY or ZWG, set on the contract and inherited by its invoices. Unit: hour, tonne or metre. Financial calculations use Python `Decimal`, PostgreSQL NUMERIC and integer minor units in exports. Browser formatting does not determine payable amounts. Tax, retention, minimums, standby, escalation, foreign exchange and complex variations are outside the supported policy until explicitly implemented and tested.
+Currency: one of USD, ZAR, AUD, AED, JPY or ZWG, set on the contract and inherited by its invoices. Governed units are hour, day, shift, tonne, metre, cubic metre, sample and trip, with no conversion between units. Financial calculations use Python `Decimal`, PostgreSQL NUMERIC and integer minor units in exports. Browser formatting does not determine payable amounts. Explicit minimum quantity and tax basis decomposition are supported only where selected on the contract version. Standby is priced only as a separate explicit work code rate line with attested standby records. Retention, escalation, foreign exchange and complex variations remain outside the supported policy until explicitly implemented and tested.
 
 ## Currencies and minor units
 
@@ -22,6 +22,24 @@ The per-line finance authority of 50,000 is applied in the invoice currency with
 | Approved | Explicit amount accepted by an authorized distinct finance actor, within eligible bounds and authority. |
 | Confirmed adjustment | A separately recorded agreed correction. It must not be inferred from an alert. |
 | Recovered cash | Separately evidenced receipt or recovery. The current pilot does not claim this metric. |
+
+## Governed units and evidence categories
+
+Units carry a dimension for governance reporting, namely duration for hour, day and shift, mass for tonne, length for metre, volume for cubic metre, and count for sample and trip. Dimension never authorises conversion. A day invoice against an hour contract rate stays unverified because no conversion factor policy exists.
+
+Evidence categories are operational record, shift record, equipment hours, drill log, sample dispatch, weighbridge ticket, timesheet, dispatch extract, production record, activity log and finance record. Category describes the record supplied and never proves quantity. Independent attestation remains the control that can turn a record into payment evidence.
+
+## Contract lifecycle
+
+Contract versions move through draft and under review before distinct approval activates them. Active versions are payable. Suspended, expired and archived versions are excluded from reconciliation selection even where their stored approval status remains approved for historical traceability. Reactivation from suspended requires a distinct actor from the version creator.
+
+## Pricing policies
+
+Minimum quantity applies only where the rate line explicitly selects it and a minimum quantity is present. With attested evidence present, supported quantity rises to the minimum but never above the invoiced quantity or the contract cap. The engine records an informational R009 finding and suppresses the quantity shortfall finding for the covered portion. Without attestation or without the explicit flag, a minimum value changes nothing.
+
+Standby is priced only through a separate explicit standby work code rate line supported by attested standby records under that work code. A standby rate stored on a productive rate line is metadata and does not reprice productive hours.
+
+Tax treatment is selected per contract version as none, inclusive or exclusive with a percentage rate. Decomposition is reporting only and does not change supported, approved or exported amounts, which remain on the invoice basis. Inclusive supported amounts decompose into ex tax amount by dividing by one plus the tax fraction. Exclusive supported amounts add a separately reported tax amount. The basis must be agreed with the pilot customer because the same numeric rate carries opposite meanings under the two treatments.
 
 ## Golden arithmetic
 

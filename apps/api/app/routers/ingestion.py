@@ -19,13 +19,14 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
+from app.evidence_categories import EVIDENCE_CATEGORIES
 from app.extraction import (
     ExtractionError,
     extract_document,
     suggest_mapping,
 )
 from app.http_digest import digest_fields
-from app.models import Contract, ImportBatch
+from app.models import Contract, ImportBatch, WorkPackage
 from app.quarantine import (
     DOCUMENT_SUFFIXES,
     DocumentQuarantined,
@@ -51,6 +52,21 @@ router = APIRouter(prefix="/ingestion", tags=["file processing"])
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 500
 BASE_COLUMNS = ("work_reference", "work_code", "quantity", "service_date", "unit")
+OPTIONAL_EVIDENCE_COLUMNS = (
+    "work_package_code",
+    "work_package_id",
+    "location_ref",
+    "equipment_ref",
+    "operator_ref",
+    "notes",
+    "source_type",
+    "evidence_category",
+    "source_system",
+    "source_record_id",
+    "gps_latitude",
+    "gps_longitude",
+)
+SOURCE_TYPES = ("contractor_reported", "system_derived", "estimated", "disputed")
 
 
 def required(kind):
@@ -59,6 +75,10 @@ def required(kind):
         if kind == "invoice"
         else BASE_COLUMNS
     )
+
+
+def optional_columns(kind):
+    return OPTIONAL_EVIDENCE_COLUMNS if kind == "evidence" else ()
 
 
 def roles(kind):
@@ -200,10 +220,12 @@ def batch_detail(db, batch):
         "created_records": meta.get("created_records", []),
         "headers": data.get("headers", []),
         "required_columns": required(batch.kind),
+        "optional_columns": optional_columns(batch.kind),
         "mapping": json.loads(batch.mapping_json or "{}"),
-        "mapping_suggestions": suggest_mapping(
-            data.get("headers", []), required(batch.kind)
-        ),
+        "mapping_suggestions": {
+            **suggest_mapping(data.get("headers", []), required(batch.kind)),
+            **suggest_mapping(data.get("headers", []), optional_columns(batch.kind)),
+        },
         "extraction": data.get("extraction"),
         "quarantine": meta.get("quarantine"),
         "sheet": data.get("sheet"),
@@ -219,14 +241,17 @@ def batch_detail(db, batch):
     }
 
 
-def validate_batch(batch, mapping):
+def validate_batch(batch, mapping, db=None):
     data = json.loads(batch.normalized_json)
     meta = json.loads(batch.errors_json)
     columns = required(batch.kind)
+    optional = optional_columns(batch.kind)
     errors, normalized = [], []
-    if set(mapping) != set(columns) or any(
-        mapping[c] not in data["headers"] for c in columns
+    if not set(columns) <= set(mapping) or not set(mapping) <= (
+        set(columns) | set(optional)
     ):
+        raise HTTPException(422, "Map every required field to a source column")
+    if any(mapping[c] not in data["headers"] for c in mapping):
         raise HTTPException(422, "Map every required field to a source column")
     if len(set(mapping.values())) != len(mapping):
         raise HTTPException(
@@ -244,7 +269,11 @@ def validate_batch(batch, mapping):
             )
             continue
         source = dict(zip(data["headers"], values, strict=True))
-        row = {column: source[mapping[column]] for column in columns}
+        row = {
+            column: source[mapping[column]]
+            for column in (*columns, *optional)
+            if column in mapping
+        }
         try:
             if row["unit"] not in SUPPORTED_UNITS:
                 raise ValueError(f"Unsupported unit {row['unit']}")
@@ -255,14 +284,46 @@ def validate_batch(batch, mapping):
                 parsed = LineIn.model_validate(row).model_dump(mode="json")
                 parsed["supplier_invoice_no"] = reference
             else:
+                evidence_row = dict(row)
+                for key in list(evidence_row):
+                    if key in optional and evidence_row[key] == "":
+                        del evidence_row[key]
+                if (
+                    evidence_row.get("source_type") is not None
+                    and evidence_row["source_type"] not in SOURCE_TYPES
+                ):
+                    raise ValueError("Unsupported evidence source type")
+                if (
+                    evidence_row.get("evidence_category") is not None
+                    and evidence_row["evidence_category"] not in EVIDENCE_CATEGORIES
+                ):
+                    raise ValueError("Unsupported evidence category")
+                if bool(evidence_row.get("gps_latitude")) != bool(
+                    evidence_row.get("gps_longitude")
+                ):
+                    raise ValueError(
+                        "GPS latitude and longitude must be supplied together"
+                    )
+                package_code = evidence_row.pop("work_package_code", None)
+                if package_code and db is not None:
+                    package = (
+                        db.query(WorkPackage)
+                        .filter_by(contract_id=meta["contract_id"], code=package_code)
+                        .first()
+                    )
+                    if package is None:
+                        raise ValueError(f"Unknown work package code {package_code}")
+                    evidence_row["work_package_id"] = package.id
                 parsed = EvidenceIn.model_validate(
                     {
                         "org_id": batch.org_id,
                         "site_id": batch.site_id,
                         "contract_id": meta["contract_id"],
-                        **row,
+                        **evidence_row,
                     }
                 ).model_dump(mode="json")
+                if package_code:
+                    parsed["work_package_code"] = package_code
             normalized.append({"source_row": number, **parsed})
         except ValidationError as exc:
             errors.extend(
@@ -383,7 +444,7 @@ def get_batch(
 
 
 class MappingIn(StrictModel):
-    mapping: dict[str, str] = Field(max_length=10)
+    mapping: dict[str, str] = Field(max_length=17)
 
 
 @router.post("/{batch_id}/validate")
@@ -397,7 +458,7 @@ def validate_file(
     entity_scope(db, user, batch, *roles(batch.kind) if batch else ())
     if batch.status == "imported" or not batch.normalized_json:
         raise HTTPException(409, "Imported or legacy files cannot be remapped")
-    validate_batch(batch, body.mapping)
+    validate_batch(batch, body.mapping, db)
     audit(db, user, batch, "file.validated", {"status": batch.status})
     db.commit()
     return batch_detail(db, batch)
@@ -423,12 +484,26 @@ def commit_file(
         with db.begin_nested():
             if batch.kind == "evidence":
                 for row in data["rows"]:
+                    evidence_row = {k: v for k, v in row.items() if k != "source_row"}
+                    package_code = evidence_row.pop("work_package_code", None)
+                    if package_code and not evidence_row.get("work_package_id"):
+                        package = (
+                            db.query(WorkPackage)
+                            .filter_by(
+                                contract_id=meta["contract_id"], code=package_code
+                            )
+                            .first()
+                        )
+                        if package is None:
+                            raise HTTPException(
+                                404,
+                                f"Unknown work package code {package_code}",
+                            )
+                        evidence_row["work_package_id"] = package.id
                     record = add_evidence(
                         db,
                         user,
-                        EvidenceIn.model_validate(
-                            {k: v for k, v in row.items() if k != "source_row"}
-                        ),
+                        EvidenceIn.model_validate(evidence_row),
                     )
                     record.import_batch_id = batch.id
                     created.append(
@@ -582,7 +657,11 @@ def file_download(
         )
         filename, mime = "validation-errors.csv", "text/csv"
     elif artifact == "normalized":
-        columns = required(batch.kind)
+        mapped = json.loads(batch.mapping_json or "{}")
+        columns = [
+            *required(batch.kind),
+            *[column for column in optional_columns(batch.kind) if column in mapped],
+        ]
         content = csv_bytes(
             ["source_row", *columns],
             [

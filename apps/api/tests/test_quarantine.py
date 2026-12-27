@@ -54,6 +54,7 @@ def test_production_rejects_the_unscanned_flag():
         "environment": "production",
         "secret_key": "session-secret-value-long-enough-for-hs256",
         "signing_key_secret": "independent-signing-secret-32-bytes",
+        "metrics_token": "operator-metrics-token-long-enough-32",
         "database_url": "postgresql+psycopg://user:pass@db.example/mineassure",
     }
     with pytest.raises(ValidationError):

@@ -4,7 +4,7 @@ Date 2026-12-14. Owner Nexus Agronomics. Status, API-side instrument and retenti
 
 ## What ships now
 
-- **Prometheus metrics** at `/metrics` in the text exposition format, dependency free. Counters by method, route and status, and a latency histogram with sum and count per route. Labels use the matched route template, never the raw path, so a client cannot grow memory by requesting random URLs.
+- **Prometheus metrics** at `/metrics` in the text exposition format, dependency free. Counters by method, route and status, and a latency histogram with sum and count per route. Labels use the matched route template, never the raw path, so a client cannot grow memory by requesting random URLs. In production `METRICS_TOKEN` is required and `/metrics` checks `X-Metrics-Token`, because route labels are not tenant scoped.
 - **Structured request logs**, one JSON line per request with request id, method, path, status and duration.
 - **Request ids** returned as `X-Request-ID` and included in every problem-details error body.
 - **Unhandled errors** are logged with a traceback and the request id, and the client receives an RFC 9457 500 with no internal detail.

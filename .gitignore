@@ -13,6 +13,7 @@
 **/test-results/
 **/playwright-report/
 backups/
+/apps/api/storage/
 .local/
 *.log
 *.db
@@ -28,6 +29,9 @@ backups/
 /Pilot_Proposal_Starseed.pdf
 /Pilot_Run_of_Show.pdf
 /Pitch_Deck_Starseed.pdf
+/MineAssure_LYNAI_*.pdf
+/MineAssure_Product_Requirements_Document_*.pdf
+/MineAssure_Security_*.pdf
 /docs/pitch/ava-*
 /docs/pitch/deck-starseed.html
 /docs/pitch/financing-addendum-samad.html
@@ -36,3 +40,5 @@ backups/
 /docs/pitch/run-of-show-starseed.html
 /docs/pitch/samad-follow-up-email.md
 /docs/pitch/tinotenda-background.*
+/docs/pitch/xuance-*
+/docs/research/xuance-*.md

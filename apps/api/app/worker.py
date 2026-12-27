@@ -74,6 +74,7 @@ def process_claim(claim, session_factory=SessionLocal):
                 for membership in db.query(Membership).filter_by(user_id=actor.id)
                 for fields in [
                     {
+                        "id": membership.id,
                         "org_id": membership.org_id,
                         "site_id": membership.site_id,
                         "role": membership.role,

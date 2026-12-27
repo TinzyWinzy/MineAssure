@@ -18,6 +18,9 @@ async function login(page: Page, persona: string) {
   await page.getByLabel('Password', { exact: true }).fill('demo')
   await page.getByRole('button', { name: 'Sign in →' }).click()
   await expect(page.getByRole('button', { name: `Sign out ${persona}@demo.local` })).toBeVisible()
+  // Explicitly select the documented pilot site so earlier tests that create
+  // additional sites cannot change which site this screenshot run captures.
+  await page.getByLabel('Mine site').selectOption({ label: 'Mopane Pilot Site' })
 }
 
 async function capture(page: Page, name: string, fullPage = true) {
@@ -55,6 +58,8 @@ test('capture the current interface', async ({ page }) => {
     ['Invoices', 'invoices-desktop'],
     ['Exceptions', 'exceptions-desktop'],
     ['Disputes', 'disputes-desktop'],
+    ['Governance', 'governance-desktop'],
+    ['Payment Assurance', 'payment-assurance-desktop'],
     ['Approvals', 'approvals-desktop'],
     ['Exports', 'exports-desktop'],
     ['Audit', 'audit-desktop'],

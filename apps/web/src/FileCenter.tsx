@@ -37,9 +37,11 @@ export function FileCenter(
     setConfirmPurge(false)
     setMapping(
       Object.fromEntries(
-        data.required_columns.map((column: string) => [
+        [...data.required_columns, ...(data.optional_columns || [])].map((column: string) => [
           column,
-          data.mapping[column] || (data.headers.includes(column) ? column : ''),
+          data.mapping[column] ||
+            data.mapping_suggestions?.[column] ||
+            (data.required_columns.includes(column) && data.headers.includes(column) ? column : ''),
         ])
       )
     )
@@ -196,7 +198,15 @@ export function FileCenter(
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  perform(() => api(`/ingestion/${batch.id}/validate`, p.token, { mapping }))
+                  perform(() =>
+                    api(`/ingestion/${batch.id}/validate`, p.token, {
+                      mapping: Object.fromEntries(
+                        Object.entries(mapping).filter(
+                          ([column, value]) => value || batch.required_columns.includes(column)
+                        )
+                      ),
+                    })
+                  )
                 }}
               >
                 <h3>Column mapping</h3>
@@ -209,6 +219,21 @@ export function FileCenter(
                         required
                       >
                         <option value="">Choose source column</option>
+                        {batch.headers.map((header: string) => (
+                          <option key={header} value={header}>
+                            {header}
+                          </option>
+                        ))}
+                      </select>
+                    </FormField>
+                  ))}
+                  {(batch.optional_columns || []).map((column: string) => (
+                    <FormField key={column} label={`Optional ${column}`}>
+                      <select
+                        value={mapping[column] || ''}
+                        onChange={(e) => setMapping({ ...mapping, [column]: e.target.value })}
+                      >
+                        <option value="">Not supplied</option>
                         {batch.headers.map((header: string) => (
                           <option key={header} value={header}>
                             {header}

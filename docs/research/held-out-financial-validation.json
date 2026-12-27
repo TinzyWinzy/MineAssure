@@ -1,0 +1,82 @@
+{
+  "total_scenarios": 150,
+  "financial_scenarios": 148,
+  "passed": 148,
+  "failed": 0,
+  "unsupported": 2,
+  "accuracy_percent": 100.0,
+  "by_category": {
+    "changed_evidence_r1": {
+      "PASS": 8
+    },
+    "changed_evidence_r2": {
+      "PASS": 8
+    },
+    "combined_difference": {
+      "PASS": 10
+    },
+    "contract_amendment_or_effective_date": {
+      "PASS": 10
+    },
+    "correct_claim": {
+      "PASS": 10
+    },
+    "credits_and_reversals_unsupported": {
+      "UNSUPPORTED": 2
+    },
+    "duplicate_duplicate_invoice": {
+      "PASS": 4
+    },
+    "duplicate_duplicate_work_ref": {
+      "PASS": 4
+    },
+    "explicit_zero": {
+      "PASS": 8
+    },
+    "minimum_quantity": {
+      "PASS": 8
+    },
+    "missing_evidence": {
+      "PASS": 10
+    },
+    "monthly_cap": {
+      "PASS": 8
+    },
+    "partial_evidence": {
+      "PASS": 10
+    },
+    "quantity_difference": {
+      "PASS": 10
+    },
+    "rate_difference": {
+      "PASS": 10
+    },
+    "rounding_precision": {
+      "PASS": 10
+    },
+    "standby_rate": {
+      "PASS": 6
+    },
+    "tax_treatment": {
+      "PASS": 8
+    },
+    "unit_mismatch": {
+      "PASS": 6
+    }
+  },
+  "failures": [],
+  "unsupported_cases": [
+    {
+      "id": "HO-CREDITS_AND_REVERSALS_UNSUPPORTED-149",
+      "category": "credits_and_reversals_unsupported",
+      "status": "UNSUPPORTED",
+      "observed": "rejected:Amounts and quantities must be finite and nonnegative"
+    },
+    {
+      "id": "HO-CREDITS_AND_REVERSALS_UNSUPPORTED-150",
+      "category": "credits_and_reversals_unsupported",
+      "status": "UNSUPPORTED",
+      "observed": "accepted_or_computed"
+    }
+  ]
+}

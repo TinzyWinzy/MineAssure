@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     app_database_url: str | None = None
     secret_key: str = "change-me"
     signing_key_secret: str | None = None
+    metrics_token: str | None = None
     environment: str = "development"
     api_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:5173"
@@ -90,6 +91,14 @@ class Settings(BaseSettings):
                     "signing_key_secret must differ from secret_key; session and "
                     "signature key material must not share one secret"
                 )
+            # Prometheus exposition is not tenant scoped, so it must require
+            # an operator token rather than being readable anonymously.
+            if not self.metrics_token or len(self.metrics_token.encode("utf-8")) < 32:
+                raise ValueError(
+                    "metrics_token must be set to at least 32 bytes in production"
+                )
+            if self.metrics_token in (self.secret_key, self.signing_key_secret):
+                raise ValueError("metrics_token must differ from signing secrets")
             if "mineassure:mineassure@" in self.database_url:
                 raise ValueError(
                     "default database credentials must not be used in production"

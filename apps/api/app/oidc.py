@@ -100,7 +100,9 @@ def code_challenge(verifier: str) -> str:
 def _state_cipher(secret: str):
     from cryptography.fernet import Fernet
 
-    key = base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest())
+    key = base64.urlsafe_b64encode(
+        hashlib.sha256(f"mineassure:oidc-state:v1:{secret}".encode()).digest()
+    )
     return Fernet(key)
 
 
@@ -208,14 +210,23 @@ def validate_id_token(
     ]
     if not candidates:
         raise OidcError("no matching provider key for the id_token")
+    ALLOWED_ALGS = {
+        "RSA": {"RS256", "RS384", "RS512", "PS256", "PS384", "PS512"},
+        "EC": {"ES256", "ES384", "ES512"},
+    }
     last_error: Exception | None = None
     for jwk in candidates:
         try:
+            kty = jwk.get("kty")
+            allowed = ALLOWED_ALGS.get(kty, set())
+            alg = jwk.get("alg") or ("RS256" if kty == "RSA" else "ES256")
+            if alg not in allowed:
+                raise OidcError(f"unsupported or mismatched algorithm {alg} for {kty}")
             public_key = jwk_to_pem(jwk)
             claims = jwt_decode(
                 id_token,
                 public_key,
-                algorithms=[jwk.get("alg") or "RS256"],
+                algorithms=[alg],
                 audience=client_id,
                 issuer=config.issuer,
                 options={"require": ["exp", "iat", "aud", "iss", "sub"]},

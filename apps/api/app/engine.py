@@ -31,6 +31,9 @@ class ContractVersionInput:
     currency: str
     rate_lines: list[dict] = field(default_factory=list)
     # rate_lines: list of {work_code, unit, rate, cap_hours, minimum_hours, standby_rate, standby_explicit, minimum_explicit}
+    lifecycle_status: str | None = None
+    tax_treatment: str = "none"
+    tax_rate_percent: Decimal = Decimal(0)
 
 
 @dataclass
@@ -139,6 +142,11 @@ class LineReconciliation:
     approved_amount: Decimal
     findings: list[dict] = field(default_factory=list)
     explanation: str = ""
+    tax_amount: Decimal = Decimal(0)
+    supported_ex_tax_amount: Decimal | None = None
+    gross_supported_amount: Decimal | None = None
+    minimum_applied: bool = False
+    evidence_status: str = "fully_verified"
 
 
 def select_contract_version(
@@ -149,6 +157,10 @@ def select_contract_version(
         v
         for v in versions
         if v.status == "approved"
+        and (
+            v.lifecycle_status is None
+            or v.lifecycle_status in ("approved", "active", "draft")
+        )
         and v.effective_from <= service_date
         and (v.effective_to is None or service_date <= v.effective_to)
     ]
@@ -189,6 +201,8 @@ def reconcile_line(
     duplicate_work_ref: bool = False,
     service_out_of_contract: bool = False,
     suspected_duplicate: SuspectedDuplicate | None = None,
+    evidence_disputed: bool = False,
+    evidence_expired: bool = False,
 ) -> LineReconciliation:
     if any(
         not x.is_finite() or x < ZERO
@@ -206,6 +220,22 @@ def reconcile_line(
     invoiced_amount = (invoiced_qty * invoiced_rate).quantize(
         quantum, rounding=ROUND_HALF_UP
     )
+    tax_treatment = (
+        contract_version.tax_treatment if contract_version else "none"
+    ) or "none"
+    tax_rate_percent = (
+        Decimal(str(contract_version.tax_rate_percent))
+        if contract_version and contract_version.tax_rate_percent is not None
+        else ZERO
+    )
+    if tax_treatment not in ("none", "inclusive", "exclusive"):
+        raise ValueError("Unsupported tax treatment")
+    if (
+        not tax_rate_percent.is_finite()
+        or tax_rate_percent < ZERO
+        or tax_rate_percent > Decimal(1000)
+    ):
+        raise ValueError("Tax rate percent must be finite and between 0 and 1000")
 
     findings: list[dict] = []
 
@@ -223,6 +253,10 @@ def reconcile_line(
     approved_contract = (
         contract_version is not None
         and contract_version.status == "approved"
+        and (
+            contract_version.lifecycle_status is None
+            or contract_version.lifecycle_status in ("approved", "active", "draft")
+        )
         and contract_version.currency in SUPPORTED_CURRENCIES
     )
     rate_line = (
@@ -247,20 +281,56 @@ def reconcile_line(
             }
         )
 
-    # R002 quantity
+    # Determine explicit evidence completeness status (P0-002).
+    # Missing evidence MUST NOT automatically establish that zero work was
+    # delivered. Only an attested zero-quantity record marks explicitly_zero.
+    if evidence_disputed:
+        evidence_status = "disputed"
+    elif evidence_expired:
+        evidence_status = "expired_or_invalidated"
+    elif not evidence_work_refs:
+        evidence_status = "quantity_unknown"
+    elif verified_qty <= ZERO:
+        evidence_status = "explicitly_zero"
+    elif verified_qty < invoiced_qty:
+        evidence_status = "partially_verified"
+    else:
+        evidence_status = "fully_verified"
+
+    # R002 quantity — when evidence is missing or invalidated, do NOT
+    # populate quantified_amount so downstream consumers cannot double-count
+    # unverified exposure alongside R007 or confirmed variance (P0-002).
     if verified_qty < invoiced_qty:
-        findings.append(
-            {
-                "rule_code": "R002",
-                "severity": "medium",
-                "message": f"Invoiced quantity {invoiced_qty} exceeds verified quantity {verified_qty}.",
-                "quantified_amount": (
-                    (invoiced_qty - verified_qty) * contract_rate
-                ).quantize(Decimal("0.000001"))
-                if contract_rate > 0
-                else None,
-            }
-        )
+        if evidence_status in (
+            "quantity_unknown",
+            "disputed",
+            "expired_or_invalidated",
+        ):
+            findings.append(
+                {
+                    "rule_code": "R002",
+                    "severity": "medium",
+                    "message": (
+                        f"Invoiced quantity {invoiced_qty} cannot be verified "
+                        "because supporting operational evidence has not been supplied "
+                        "(quantity unknown — not confirmed zero delivery)."
+                    ),
+                    "quantified_amount": None,
+                }
+            )
+        else:
+            findings.append(
+                {
+                    "rule_code": "R002",
+                    "severity": "medium",
+                    "message": f"Invoiced quantity {invoiced_qty} exceeds verified quantity {verified_qty}.",
+                    "quantified_amount": (
+                        (invoiced_qty - verified_qty) * contract_rate
+                    ).quantize(Decimal("0.000001"))
+                    if contract_rate > 0
+                    else None,
+                }
+            )
 
     # R003 duplicates
     if duplicate_invoice:
@@ -321,9 +391,27 @@ def reconcile_line(
         and not duplicate_invoice
         and not duplicate_work_ref
         and bool(evidence_work_refs)
+        and not evidence_disputed
+        and not evidence_expired
     )
     if rate_line and rate_line.get("cap_hours") is not None:
         supported_qty = min(supported_qty, Decimal(str(rate_line["cap_hours"])))
+    minimum_applied = False
+    if (
+        eligible
+        and verified_qty > ZERO
+        and rate_line
+        and rate_line.get("minimum_explicit")
+        and rate_line.get("minimum_hours") is not None
+    ):
+        minimum_qty = Decimal(str(rate_line["minimum_hours"]))
+        if minimum_qty > supported_qty:
+            raised_qty = min(invoiced_qty, minimum_qty)
+            if rate_line.get("cap_hours") is not None:
+                raised_qty = min(raised_qty, Decimal(str(rate_line["cap_hours"])))
+            if raised_qty > supported_qty:
+                supported_qty = raised_qty
+                minimum_applied = True
     if verified_qty <= ZERO or not eligible:
         # no evidence -> unverified, quantified variance undetermined (0)
         supported_amount = ZERO
@@ -338,6 +426,40 @@ def reconcile_line(
         # quantified variance = invoiced - supported, nonnegative, single non-double-counted
         diff = invoiced_amount - supported_amount
         quantified_variance = max(ZERO, diff)
+
+    if minimum_applied:
+        if supported_qty >= invoiced_qty:
+            findings = [
+                finding for finding in findings if finding["rule_code"] != "R002"
+            ]
+        findings.append(
+            {
+                "rule_code": "R009",
+                "severity": "info",
+                "message": (
+                    "Explicit contract minimum applied to the supported quantity. "
+                    "The minimum cannot exceed the invoiced quantity."
+                ),
+            }
+        )
+
+    tax_fraction = tax_rate_percent / Decimal(100)
+    if supported_amount == ZERO or tax_treatment == "none" or tax_fraction == ZERO:
+        tax_amount = ZERO
+        supported_ex_tax_amount = supported_amount
+        gross_supported_amount = supported_amount
+    elif tax_treatment == "inclusive":
+        gross_supported_amount = supported_amount
+        supported_ex_tax_amount = (
+            gross_supported_amount / (Decimal(1) + tax_fraction)
+        ).quantize(quantum, rounding=ROUND_HALF_UP)
+        tax_amount = gross_supported_amount - supported_ex_tax_amount
+    else:
+        supported_ex_tax_amount = supported_amount
+        tax_amount = (supported_amount * tax_fraction).quantize(
+            quantum, rounding=ROUND_HALF_UP
+        )
+        gross_supported_amount = supported_ex_tax_amount + tax_amount
 
     # caps (R008) - if cap_hours present and invoiced_qty exceeds
     if rate_line and rate_line.get("cap_hours") is not None:
@@ -368,8 +490,16 @@ def reconcile_line(
     explanation = (
         f"invoiced={invoiced_amount}; supported={supported_amount}; "
         f"unverified={unverified_amount}; quantified_variance={quantified_variance}; "
-        f"contract_rate={contract_rate}; verified_qty={verified_qty}"
+        f"contract_rate={contract_rate}; verified_qty={verified_qty}; "
+        f"evidence_status={evidence_status}"
     )
+    if minimum_applied:
+        explanation += "; minimum_applied=True"
+    if tax_treatment != "none":
+        explanation += (
+            f"; tax_treatment={tax_treatment}; tax_amount={tax_amount}; "
+            f"supported_ex_tax={supported_ex_tax_amount}; gross_supported={gross_supported_amount}"
+        )
 
     return LineReconciliation(
         invoice_line_id=inv_line.line_id,
@@ -380,4 +510,9 @@ def reconcile_line(
         approved_amount=approved_amount,
         findings=findings,
         explanation=explanation,
+        tax_amount=tax_amount,
+        supported_ex_tax_amount=supported_ex_tax_amount,
+        gross_supported_amount=gross_supported_amount,
+        minimum_applied=minimum_applied,
+        evidence_status=evidence_status,
     )

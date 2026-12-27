@@ -1,12 +1,17 @@
 export const sections = [
   'Overview',
+  'Executive',
   'Contractors',
   'Contracts',
   'Evidence',
   'Files',
   'Invoices',
   'Exceptions',
+  'Decision History',
   'Disputes',
+  'Governance',
+  'Payment Assurance',
+  'Intelligence',
   'Approvals',
   'Reversals',
   'Exports',
@@ -14,7 +19,26 @@ export const sections = [
   'Settings',
 ]
 
-export const glyphs = ['O', 'S', 'C', 'E', 'F', 'I', 'X', 'D', 'A', 'R', 'X', 'A', 'S']
+export const glyphs = [
+  'O',
+  'M',
+  'S',
+  'C',
+  'E',
+  'F',
+  'I',
+  'X',
+  'H',
+  'D',
+  'G',
+  'P',
+  'N',
+  'A',
+  'R',
+  'X',
+  'A',
+  'S',
+]
 
 export const personas = [
   'ap',
@@ -30,13 +54,21 @@ export const personas = [
 
 export const descriptions: Record<string, string> = {
   Overview: 'Follow the evidence. Resolve the exceptions. Approve with confidence.',
+  Executive:
+    'Substantiated expenditure, exposure breakdowns, and prioritised items requiring attention.',
   Contractors: 'Supplier identities behind every contract and invoice.',
   Contracts: 'Approved terms are the foundation of every calculation.',
   Evidence: 'Independent work records, verified by operations.',
   Files: 'Process input files, validate associations, and download ingestion outputs.',
   Invoices: 'From submitted costs to explainable, reviewed actuals.',
   Exceptions: 'A focused queue for findings that need human judgment.',
+  'Decision History': 'Historical snapshot reconstruction and What Changed assessment comparisons.',
   Disputes: 'Contractor disagreements with a recorded state and resolution.',
+  Governance: 'Controlled changes, clarifications and regulatory references with human review.',
+  'Payment Assurance':
+    'One disposition per invoice line: assessment, approvals, reversals, disputes and linked governance.',
+  Intelligence:
+    'Contractor performance, exploration traceability, what-if analysis, verified value, IC reports and interoperability.',
   Approvals: 'Authorize eligible amounts with a distinct finance reviewer.',
   Reversals: 'Append-only corrections. The original decision is never edited.',
   Exports: 'Immutable approved-cost snapshots for your finance workflow.',

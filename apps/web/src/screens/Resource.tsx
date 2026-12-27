@@ -9,8 +9,9 @@ import { Badge, Empty, Field, Load } from '../views'
 import { ContractVersions } from '../ContractVersions'
 import { FileCenter } from '../FileCenter'
 import { RecordPanel } from '../RecordPanel'
+import { WorkPackages } from './WorkPackages'
 import { UnitSelect } from '../components/UnitSelect'
-import { unitLabel } from '../units'
+import { evidenceCategories, unitLabel } from '../units'
 
 export function Resource(p: Props & { page: string; open: (id: string) => void }) {
   const paths: Record<string, string> = {
@@ -158,7 +159,7 @@ export function Resource(p: Props & { page: string; open: (id: string) => void }
                             {money(r.rate)} / {unitLabel(r.unit, 1)}
                           </td>
                           <td>
-                            <Badge>{r.status}</Badge>
+                            <Badge>{r.lifecycle_status || r.status}</Badge>
                           </td>
                           <td>
                             {r.status === 'draft' && p.can('contract_approver') ? (
@@ -191,7 +192,13 @@ export function Resource(p: Props & { page: string; open: (id: string) => void }
                         <>
                           <td>
                             {r.work_reference || r.id}
-                            <small>{r.work_code}</small>
+                            <small>
+                              {r.work_code}
+                              {r.location_ref ? ` · ${r.location_ref}` : ''}
+                              {r.evidence_quality
+                                ? ` · ${String(r.evidence_quality).replaceAll('_', ' ')}`
+                                : ''}
+                            </small>
                             <button className="record-action" onClick={() => setRecord(r.id)}>
                               Details &amp; edit
                             </button>
@@ -302,6 +309,7 @@ export function Resource(p: Props & { page: string; open: (id: string) => void }
           </div>
         </section>
       </Load>
+      {p.page === 'Contracts' && <WorkPackages {...p} />}
     </>
   )
 }
@@ -335,11 +343,17 @@ function CommentForm(p: Props & { id: string }) {
 function CreateForm(p: Props & { page: string; close: () => void }) {
   const { data: contracts } = useData(`/contracts?${p.query}`, p.token, p.revision)
   const { data: contractors } = useData(`/contractors?${p.query}`, p.token, p.revision)
+  const { data: workPackages } = useData(`/work-packages?${p.query}`, p.token, p.revision)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = Object.fromEntries(new FormData(e.currentTarget))
     const path = p.page === 'Evidence' ? 'evidence' : p.page.toLowerCase()
     const body: Row = { ...p.scope, ...f }
+    if (p.page === 'Evidence' || p.page === 'Contracts') {
+      for (const [key, value] of Object.entries(body)) {
+        if (value === '') delete body[key]
+      }
+    }
     if (p.page === 'Invoices') {
       body.lines = [
         {
@@ -411,6 +425,31 @@ function CreateForm(p: Props & { page: string; close: () => void }) {
                   <Field label="Rate unit">
                     <UnitSelect />
                   </Field>
+                  <Field label="Cap quantity optional">
+                    <input name="cap_hours" type="number" min="0.01" step="0.01" />
+                  </Field>
+                  <Field label="Minimum quantity optional">
+                    <input name="minimum_hours" type="number" min="0.01" step="0.01" />
+                  </Field>
+                  <Field label="Apply explicit minimum">
+                    <input name="minimum_explicit" type="checkbox" value="true" />
+                  </Field>
+                  <Field label="Tax treatment">
+                    <select name="tax_treatment" defaultValue="none">
+                      <option value="none">No tax decomposition</option>
+                      <option value="inclusive">Inclusive</option>
+                      <option value="exclusive">Exclusive</option>
+                    </select>
+                  </Field>
+                  <Field label="Tax rate percent">
+                    <input
+                      name="tax_rate_percent"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      defaultValue="0"
+                    />
+                  </Field>
                 </>
               ) : (
                 <>
@@ -457,6 +496,68 @@ function CreateForm(p: Props & { page: string; close: () => void }) {
               <Field label="Work code">
                 <input name="work_code" defaultValue="EQ-HIRE" required />
               </Field>
+              {p.page === 'Evidence' && (
+                <>
+                  <Field label="Work package optional">
+                    <select name="work_package_id" defaultValue="">
+                      <option value="">No package link</option>
+                      {(Array.isArray(workPackages) ? workPackages : []).map((pkg: Row) => (
+                        <option key={pkg.id} value={pkg.id}>
+                          {pkg.code} · {pkg.name} · planned {pkg.planned_quantity} {pkg.unit}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Location ref">
+                    <input name="location_ref" maxLength={200} placeholder="Pad, hole or area" />
+                  </Field>
+                  <Field label="Equipment ref">
+                    <input name="equipment_ref" maxLength={200} placeholder="Rig or machine" />
+                  </Field>
+                  <Field label="Operator ref">
+                    <input name="operator_ref" maxLength={200} />
+                  </Field>
+                  <Field label="Source type">
+                    <select name="source_type" defaultValue="contractor_reported">
+                      <option value="contractor_reported">Contractor reported</option>
+                      <option value="system_derived">System derived</option>
+                      <option value="estimated">Estimated</option>
+                      <option value="disputed">Disputed</option>
+                    </select>
+                  </Field>
+                  <Field label="Evidence category">
+                    <select name="evidence_category" defaultValue="operational_record">
+                      {evidenceCategories.map((category) => (
+                        <option key={category} value={category}>
+                          {category.replaceAll('_', ' ')}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Source system">
+                    <input
+                      name="source_system"
+                      maxLength={200}
+                      placeholder="Dispatch or log system"
+                    />
+                  </Field>
+                  <Field label="GPS latitude">
+                    <input name="gps_latitude" type="number" step="0.0000001" min="-90" max="90" />
+                  </Field>
+                  <Field label="GPS longitude">
+                    <input
+                      name="gps_longitude"
+                      type="number"
+                      step="0.0000001"
+                      min="-180"
+                      max="180"
+                    />
+                  </Field>
+                  <Field label="Field notes">
+                    <input name="notes" maxLength={4000} />
+                  </Field>
+                </>
+              )}
             </>
           )}
         </div>

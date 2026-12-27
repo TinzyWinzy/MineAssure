@@ -46,7 +46,7 @@ export function RecordPanel(p: Props) {
       values.lines = (lines || item.lines).map(({ id: _id, amount: _amount, ...line }: Row) => ({
         ...line,
         work_reference: line.work_reference || null,
-        description: line.description || 'Equipment hire',
+        description: line.description || null,
       }))
     p.act(async () => {
       await api(
@@ -321,7 +321,7 @@ export function RecordPanel(p: Props) {
                           quantity: '1',
                           unit_price: '240',
                           unit: liveLines[0]?.unit || 'hour',
-                          description: 'Equipment hire',
+                          description: '',
                         },
                       ])
                     }

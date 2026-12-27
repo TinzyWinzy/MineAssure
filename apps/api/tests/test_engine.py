@@ -301,3 +301,176 @@ def test_jpy_amounts_have_no_fractional_minor_unit():
     # 721.5 yen rounds half up to 722, and no .50 is left behind.
     assert result.invoiced_amount == Decimal(722)
     assert result.invoiced_amount.as_tuple().exponent == 0
+
+
+def _version_with(rate_line, **extra):
+    return ContractVersionInput(
+        id="cv-policy",
+        status="approved",
+        effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+        effective_to=None,
+        currency=extra.pop("currency", "USD"),
+        rate_lines=[rate_line],
+        **extra,
+    )
+
+
+def test_explicit_minimum_raises_supported_quantity_only_with_evidence():
+    cv = _version_with(
+        {
+            "work_code": "EQ-HIRE",
+            "unit": "hour",
+            "rate": "240",
+            "minimum_hours": "10",
+            "minimum_explicit": True,
+        }
+    )
+    result = reconcile_line(invoice("10", "240"), cv, Decimal(5), ["wr-1"])
+    assert result.supported_amount == Decimal("2400.00")
+    assert result.quantified_variance == 0
+    assert result.minimum_applied is True
+    assert "R009" in {finding["rule_code"] for finding in result.findings}
+    assert "R002" not in {finding["rule_code"] for finding in result.findings}
+
+    no_evidence = reconcile_line(invoice("10", "240"), cv, Decimal(0), [])
+    assert no_evidence.supported_amount == 0
+    assert no_evidence.minimum_applied is False
+
+
+def test_minimum_without_explicit_policy_does_not_raise_support():
+    cv = _version_with(
+        {
+            "work_code": "EQ-HIRE",
+            "unit": "hour",
+            "rate": "240",
+            "minimum_hours": "10",
+            "minimum_explicit": False,
+        }
+    )
+    result = reconcile_line(invoice("10", "240"), cv, Decimal(5), ["wr-1"])
+    assert result.supported_amount == Decimal("1200.00")
+    assert result.quantified_variance == Decimal("1200.00")
+    assert result.minimum_applied is False
+
+
+def test_tax_inclusive_and_exclusive_decompose_supported_amount():
+    rate_line = {"work_code": "EQ-HIRE", "unit": "hour", "rate": "240"}
+    inclusive = reconcile_line(
+        invoice(),
+        _version_with(
+            rate_line, tax_treatment="inclusive", tax_rate_percent=Decimal(20)
+        ),
+        Decimal(145),
+        ["wr-1"],
+    )
+    assert inclusive.supported_amount == Decimal("34800.00")
+    assert inclusive.supported_ex_tax_amount == Decimal("29000.00")
+    assert inclusive.tax_amount == Decimal("5800.00")
+    assert inclusive.gross_supported_amount == Decimal("34800.00")
+
+    exclusive = reconcile_line(
+        invoice(),
+        _version_with(
+            rate_line, tax_treatment="exclusive", tax_rate_percent=Decimal(20)
+        ),
+        Decimal(145),
+        ["wr-1"],
+    )
+    assert exclusive.supported_ex_tax_amount == Decimal("34800.00")
+    assert exclusive.tax_amount == Decimal("6960.00")
+    assert exclusive.gross_supported_amount == Decimal("41760.00")
+
+
+def test_suspended_lifecycle_is_not_selected():
+    cv = _version_with(
+        {"work_code": "EQ-HIRE", "unit": "hour", "rate": "240"},
+        lifecycle_status="suspended",
+    )
+    assert select_contract_version([cv], datetime(2026, 10, 10, tzinfo=UTC)) is None
+    result = reconcile_line(invoice(), cv, Decimal(145), ["wr-1"])
+    assert result.supported_amount == 0
+    assert result.unverified_amount == result.invoiced_amount
+
+
+def test_standby_prices_only_as_its_own_explicit_work_code():
+    cv = ContractVersionInput(
+        id="cv-standby",
+        status="approved",
+        effective_from=datetime(2026, 1, 1, tzinfo=UTC),
+        effective_to=None,
+        currency="USD",
+        lifecycle_status="active",
+        rate_lines=[
+            {"work_code": "EQ-HIRE", "unit": "hour", "rate": Decimal(240)},
+            {"work_code": "EQ-STANDBY", "unit": "hour", "rate": Decimal(80)},
+        ],
+    )
+    inv = InvoiceLineInput(
+        line_id="L9",
+        quantity=Decimal(10),
+        unit="hour",
+        unit_price=Decimal(90),
+        work_code="EQ-STANDBY",
+        service_date=datetime(2026, 10, 10, tzinfo=UTC),
+    )
+    result = reconcile_line(inv, cv, Decimal(10), ["wr-standby"])
+    assert result.supported_amount == Decimal("800.00")
+    assert result.quantified_variance == Decimal("100.00")
+
+
+@pytest.mark.parametrize(
+    ("unit", "quantity", "verified", "supported"),
+    [("day", "3", "2", "480.00"), ("sample", "100", "90", "21600.00")],
+)
+def test_new_governed_units_price_at_the_same_unit_rate(
+    unit, quantity, verified, supported
+):
+    cv = _version_with({"work_code": "ACT-1", "unit": unit, "rate": Decimal(240)})
+    inv = InvoiceLineInput(
+        line_id="LU",
+        quantity=Decimal(quantity),
+        unit=unit,
+        unit_price=Decimal(240),
+        work_code="ACT-1",
+        service_date=datetime(2026, 10, 10, tzinfo=UTC),
+    )
+    result = reconcile_line(inv, cv, Decimal(verified), ["wr-1"])
+    assert result.supported_amount == Decimal(supported)
+
+
+def test_financial_identity_is_never_double_counted():
+    # Invoiced must always equal supported + unverified + quantified_variance
+    # exactly once. Rule findings (e.g. R002/R001 quantified_amount) are
+    # diagnostic only and must never be re-added to the exposure totals.
+    cv = contract()
+    cases = [
+        ("160", "250", Decimal(145), ["wr-1"]),  # with evidence
+        ("10", "240", Decimal(0), []),  # no evidence -> unverified
+        ("200", "240", Decimal(200), ["wr-1"]),  # fully supported
+    ]
+    for qty, rate, verified, refs in cases:
+        inv = InvoiceLineInput(
+            line_id="LI",
+            quantity=Decimal(qty),
+            unit="hour",
+            unit_price=Decimal(rate),
+            work_code="EQ-HIRE",
+            service_date=datetime(2026, 10, 10, tzinfo=UTC),
+        )
+        result = reconcile_line(inv, cv, verified, refs)
+        assert result.invoiced_amount == (
+            result.supported_amount
+            + result.unverified_amount
+            + result.quantified_variance
+        ), f"identity broken for qty={qty} verified={verified}"
+        # quantified variance is invoiced - supported, never negative.
+        assert result.quantified_variance >= 0
+        # finding amounts never duplicate unverified/variance exposure.
+        finding_exposure = sum(
+            Decimal(str(f.get("quantified_amount") or 0))
+            for f in result.findings
+            if f.get("quantified_amount") is not None
+        )
+        assert finding_exposure <= result.invoiced_amount
+        assert result.unverified_amount >= 0
+        assert result.supported_amount >= 0

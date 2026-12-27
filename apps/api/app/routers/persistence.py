@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.attestation import attestation_hash, canonical_payload
 from app.auth import get_current_user
 from app.crypto_sign import load_private_key, sign_payload
-from app.currencies import is_supported, to_minor
+from app.currencies import amount_quantum, is_supported, to_minor
 from app.db import get_db
 from app.engine import (
     ContractVersionInput,
@@ -32,6 +32,7 @@ from app.models import (
     Case,
     CaseComment,
     ContractVersion,
+    Dispute,
     EvidenceAllocation,
     ExportBatch,
     ExportLine,
@@ -137,11 +138,24 @@ def _contract_input(db, cv):
         effective_to=utc(cv.effective_to),
         currency=cv.currency,
         rate_lines=[
-            fields(r, "work_code", "unit", "rate", "cap_hours")
+            fields(
+                r,
+                "work_code",
+                "unit",
+                "rate",
+                "cap_hours",
+                "minimum_hours",
+                "standby_rate",
+                "standby_explicit",
+                "minimum_explicit",
+            )
             for r in db.query(RateLine)
             .filter_by(contract_version_id=cv.id)
             .order_by(RateLine.id)
         ],
+        lifecycle_status=getattr(cv, "lifecycle_status", None),
+        tax_treatment=getattr(cv, "tax_treatment", "none") or "none",
+        tax_rate_percent=getattr(cv, "tax_rate_percent", Decimal(0)) or Decimal(0),
     )
 
 
@@ -222,7 +236,13 @@ def _run_out(db, run):
                 "decision": decision.decision if decision else None,
                 "findings": [
                     fields(
-                        f, "id", "rule_code", "severity", "message", "quantified_amount"
+                        f,
+                        "id",
+                        "rule_code",
+                        "severity",
+                        "status",
+                        "message",
+                        "quantified_amount",
                     )
                     for f in db.query(Finding)
                     .filter_by(run_id=run.id, invoice_line_id=row.invoice_line_id)
@@ -349,16 +369,22 @@ def reconcile_invoice(body, user, db, *, commit=True):
             ]
         qty, conflict, ambiguous = Decimal(0), False, len(matching) > 1
         refs = []
+        evidence_expired = False
         if len(matching) == 1:
             work = matching[0]
-            used = allocated_quantity(db, work.id)
-            remaining = work.quantity - used
-            if remaining <= 0 or (used > 0 and line.quantity > remaining):
-                conflict = True
+            if work.evidence_expires_at is not None and utc(
+                work.evidence_expires_at
+            ) < utc(line.service_date):
+                evidence_expired = True
             else:
-                qty = min(line.quantity, remaining)
-                reserve_allocation(db, work.id, line.id, run.id, qty)
-                refs = [work.id]
+                used = allocated_quantity(db, work.id)
+                remaining = work.quantity - used
+                if remaining <= 0 or (used > 0 and line.quantity > remaining):
+                    conflict = True
+                else:
+                    qty = min(line.quantity, remaining)
+                    reserve_allocation(db, work.id, line.id, run.id, qty)
+                    refs = [work.id]
         duplicate_line = bool(
             line.work_reference
             and sum(1 for other in lines if other.work_reference == line.work_reference)
@@ -387,6 +413,7 @@ def reconcile_invoice(body, user, db, *, commit=True):
             duplicate_work_ref=conflict or duplicate_line,
             service_out_of_contract=out_of_contract,
             suspected_duplicate=suspected_duplicate,
+            evidence_expired=evidence_expired,
         )
         if ambiguous:
             result.findings.append(
@@ -423,6 +450,7 @@ def reconcile_invoice(body, user, db, *, commit=True):
                 approved_amount=0,
                 explanation=result.explanation,
                 evidence_refs=",".join(refs),
+                evidence_status=result.evidence_status,
             )
         )
         for detail in result.findings:
@@ -453,6 +481,9 @@ def reconcile_invoice(body, user, db, *, commit=True):
                     "effective_from": str(cv.effective_from),
                     "effective_to": str(cv.effective_to),
                     "currency": cv.currency,
+                    "lifecycle_status": cv.lifecycle_status,
+                    "tax_treatment": cv.tax_treatment,
+                    "tax_rate_percent": str(cv.tax_rate_percent),
                     "rates": cv.rate_lines,
                 }
                 if cv
@@ -467,10 +498,19 @@ def reconcile_invoice(body, user, db, *, commit=True):
                         "attested_at",
                         "service_date",
                         "work_reference",
+                        "work_package_id",
+                        "location_ref",
+                        "equipment_ref",
+                        "operator_ref",
+                        "source_type",
+                        "evidence_category",
+                        "source_system",
+                        "source_record_id",
                     )
                     for w in matching
                 ],
                 "allocated_quantity": str(qty),
+                "evidence_status": result.evidence_status,
                 "allocation_conflict": conflict,
                 "duplicate_line": duplicate_line,
                 "suspected_duplicate_invoice_id": (
@@ -1535,6 +1575,15 @@ def dashboard(
             "approved_amount",
         )
     }
+    coverage = {
+        "line_count": 0,
+        "evidenced_lines": 0,
+        "determined_lines": 0,
+        "approved_lines": 0,
+        "disputed_lines": 0,
+        "recovered_lines": 0,
+    }
+    recoveries_total = Decimal(0)
     invoices = db.query(Invoice).filter_by(org_id=org_id, site_id=site_id).all()
     for invoice in invoices:
         invoice_lines = db.query(InvoiceLine).filter_by(invoice_id=invoice.id).all()
@@ -1547,29 +1596,242 @@ def dashboard(
             .first()
         )
         if _trusted(run):
+            run_approved = Decimal(0)
+            run_recovered = Decimal(0)
             for result in db.query(ReconciliationLineResult).filter_by(run_id=run.id):
                 totals["supported_amount"] += result.supported_amount
                 totals["unverified_amount"] += result.unverified_amount
                 totals["quantified_variance"] += result.quantified_variance
-            totals["approved_amount"] += sum(
-                (
-                    a.amount
-                    for a in db.query(Approval).filter_by(
-                        run_id=run.id, decision="approved"
-                    )
-                ),
-                Decimal(0),
-            )
+                coverage["line_count"] += 1
+                if bool(result.evidence_refs):
+                    coverage["evidenced_lines"] += 1
+                if result.unverified_amount == 0:
+                    coverage["determined_lines"] += 1
+                line_approved = sum(
+                    (
+                        a.amount
+                        for a in db.query(Approval).filter_by(
+                            run_id=run.id,
+                            invoice_line_id=result.invoice_line_id,
+                            decision="approved",
+                        )
+                    ),
+                    Decimal(0),
+                )
+                line_recovered = _run_recovery_total(db, run.id, result.invoice_line_id)
+                if line_approved > 0:
+                    coverage["approved_lines"] += 1
+                    run_approved += line_approved
+                run_recovered += line_recovered
+                if line_recovered > 0:
+                    coverage["recovered_lines"] += 1
+            totals["approved_amount"] += run_approved
+            recoveries_total += run_recovered
         else:
             totals["unverified_amount"] += sum(
                 (line.amount for line in invoice_lines), Decimal(0)
             )
+            coverage["line_count"] += len(invoice_lines)
+
+    def _empty_money() -> dict[str, Decimal]:
+        return {
+            "invoiced_amount": Decimal(0),
+            "supported_amount": Decimal(0),
+            "unverified_amount": Decimal(0),
+            "quantified_variance": Decimal(0),
+            "approved_amount": Decimal(0),
+            "reversed_amount": Decimal(0),
+            "payment_adjustments": Decimal(0),
+        }
+
+    totals_by_currency: dict[str, dict[str, Decimal]] = {}
+    trends_map: dict[tuple[str, str], dict[str, Decimal]] = {}
+    for invoice in invoices:
+        currency = invoice.currency or "USD"
+        bucket = totals_by_currency.setdefault(currency, _empty_money())
+        invoice_lines = db.query(InvoiceLine).filter_by(invoice_id=invoice.id).all()
+        invoiced_total = sum((line.amount for line in invoice_lines), Decimal(0))
+        bucket["invoiced_amount"] += invoiced_total
+        run = (
+            db.query(ReconciliationRun)
+            .filter_by(invoice_id=invoice.id, is_current=True)
+            .first()
+        )
+        if not _trusted(run):
+            bucket["unverified_amount"] += invoiced_total
+            continue
+        run_approved = Decimal(0)
+        run_reversed = Decimal(0)
+        for result in db.query(ReconciliationLineResult).filter_by(run_id=run.id):
+            bucket["supported_amount"] += result.supported_amount or Decimal(0)
+            bucket["unverified_amount"] += result.unverified_amount or Decimal(0)
+            bucket["quantified_variance"] += result.quantified_variance or Decimal(0)
+            approval = (
+                db.query(Approval)
+                .filter_by(
+                    run_id=run.id,
+                    invoice_line_id=result.invoice_line_id,
+                    decision="approved",
+                )
+                .first()
+            )
+            if approval:
+                approved = approval.amount or Decimal(0)
+                reversed_amount = _run_recovery_total(
+                    db, run.id, result.invoice_line_id
+                )
+                bucket["approved_amount"] += approved
+                bucket["reversed_amount"] += reversed_amount
+                bucket["payment_adjustments"] += max(
+                    Decimal(0), (result.invoiced_amount or Decimal(0)) - approved
+                )
+                run_approved += approved
+                run_reversed += reversed_amount
+        if run.completed_at is not None:
+            trend = trends_map.setdefault(
+                (_month_label(run.completed_at), currency),
+                {
+                    "invoiced_amount": Decimal(0),
+                    "supported_amount": Decimal(0),
+                    "approved_amount": Decimal(0),
+                    "reversed_amount": Decimal(0),
+                },
+            )
+            for result in db.query(ReconciliationLineResult).filter_by(run_id=run.id):
+                trend["invoiced_amount"] += result.invoiced_amount or Decimal(0)
+                trend["supported_amount"] += result.supported_amount or Decimal(0)
+            trend["approved_amount"] += run_approved
+            trend["reversed_amount"] += run_reversed
+
+    def _money(value: Decimal, currency: str) -> str:
+        return str(value.quantize(amount_quantum(currency)))
+
+    trends = [
+        {
+            "month": month,
+            "currency": currency,
+            **{key: _money(value, currency) for key, value in values.items()},
+        }
+        for (month, currency), values in sorted(trends_map.items())
+    ]
+    if trends:
+        keep_months = sorted({row["month"] for row in trends})[-6:]
+        trends = [row for row in trends if row["month"] in keep_months]
+    payment_adjustments_total = sum(
+        (bucket["payment_adjustments"] for bucket in totals_by_currency.values()),
+        Decimal(0),
+    )
+    # Dispute coverage drawn from the dispute register in scope.
+    coverage["disputed_lines"] = (
+        db.query(Dispute.invoice_line_id)
+        .filter(
+            Dispute.org_id == org_id,
+            Dispute.site_id == site_id,
+            Dispute.status.in_(
+                ("open", "evidence_requested", "under_review", "escalated")
+            ),
+        )
+        .distinct()
+        .count()
+    )
+    open_disputes = (
+        db.query(Dispute)
+        .filter(
+            Dispute.org_id == org_id,
+            Dispute.site_id == site_id,
+            Dispute.status.in_(
+                ("open", "evidence_requested", "under_review", "escalated")
+            ),
+        )
+        .count()
+    )
     return {
         "totals": {k: str(v.quantize(Decimal("0.01"))) for k, v in totals.items()},
+        "coverage": {
+            **coverage,
+            "evidence_coverage_percent": _coverage_percent(
+                coverage["evidenced_lines"], coverage["line_count"]
+            ),
+            "determination_coverage_percent": _coverage_percent(
+                coverage["determined_lines"], coverage["line_count"]
+            ),
+            "approval_coverage_percent": _coverage_percent(
+                coverage["approved_lines"], coverage["line_count"]
+            ),
+        },
+        "totals_by_currency": {
+            currency: {key: _money(value, currency) for key, value in bucket.items()}
+            for currency, bucket in sorted(totals_by_currency.items())
+        },
+        "measures": {
+            "potential_discrepancy_value": str(
+                totals["quantified_variance"].quantize(Decimal("0.01"))
+            ),
+            "confirmed_incorrect_charges": None,
+            "payment_adjustments": str(
+                payment_adjustments_total.quantize(Decimal("0.01"))
+            ),
+            "credits_or_recoveries": None,
+            "reversed_amount": str(recoveries_total.quantize(Decimal("0.01"))),
+            "notes": {
+                "confirmed_incorrect_charges": (
+                    "Not modelled as a separate authorised investigation outcome. "
+                    "Quantified variance remains potential discrepancy only."
+                ),
+                "payment_adjustments": (
+                    "Invoiced minus approved for lines with an approved finance "
+                    "decision, summed without combining later reversals."
+                ),
+                "credits_or_recoveries": (
+                    "No payment or credit receipt is modelled. Approved "
+                    "reversals are approval corrections reported separately."
+                ),
+            },
+        },
+        "measures_by_currency": {
+            currency: {
+                "potential_discrepancy_value": _money(
+                    bucket["quantified_variance"], currency
+                ),
+                "confirmed_incorrect_charges": None,
+                "payment_adjustments": _money(bucket["payment_adjustments"], currency),
+                "credits_or_recoveries": None,
+                "reversed_amount": _money(bucket["reversed_amount"], currency),
+            }
+            for currency, bucket in sorted(totals_by_currency.items())
+        },
+        "trends": trends,
         "invoice_count": len(invoices),
         "invoices": [invoice_row(db, i) for i in invoices[:8]],
         "recent_audit": audit_history(org_id, site_id, 8, 0, user, db),
-        "open_disputes": db.query(Case)
+        "open_disputes": open_disputes,
+        "open_cases": db.query(Case)
         .filter_by(org_id=org_id, site_id=site_id, status="open")
         .count(),
     }
+
+
+def _run_recovery_total(db: Session, run_id: str, invoice_line_id: str) -> Decimal:
+    total = Decimal(0)
+    for approval in db.query(Approval).filter_by(
+        run_id=run_id, invoice_line_id=invoice_line_id, decision="approved"
+    ):
+        for reversal in db.query(Reversal).filter_by(
+            approval_id=approval.id, status="approved"
+        ):
+            total += reversal.amount
+    return total
+
+
+def _month_label(value) -> str:
+    if value is None:
+        return "unknown"
+    return str(value)[:7]
+
+
+def _coverage_percent(part: int, whole: int) -> str:
+    if whole <= 0:
+        return "0.00"
+    return str(
+        (Decimal(part) / Decimal(whole) * Decimal(100)).quantize(Decimal("0.01"))
+    )

@@ -94,7 +94,7 @@ class S3Storage(ObjectStorage):
         self._client = session.client("s3", endpoint_url=endpoint_url)
 
     def _key(self, key):
-        return key.replace("\\\\", "/").lstrip("/")
+        return key.replace("\\", "/").lstrip("/")
 
     def put(self, key, data, content_type=None):
         kwargs = {"Bucket": self.bucket, "Key": self._key(key), "Body": data}

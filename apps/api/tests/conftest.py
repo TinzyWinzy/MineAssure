@@ -145,6 +145,7 @@ def pilot(db):
         status="approved",
         effective_from=datetime(2026, 1, 1, tzinfo=UTC),
         currency="USD",
+        lifecycle_status="active",
         approved_by=users["contract_approver"],
     )
     db.add(cv)
